@@ -44,7 +44,7 @@ export const FILES: Readonly<Record<string, string>> = {
 };
 
 export const PULLS = {
-	crash: "https://github.com/waymark-app/waymark/pull/212",
+	crash: "https://github.com/benvinegar/waymark/pull/212",
 };
 
 /** What the scene needs to know of where it runs. */
