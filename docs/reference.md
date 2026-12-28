@@ -117,7 +117,7 @@ removes the view, which never deletes the artifact. Everyone in the project sees
 The orchestrator is told to give work to threads and stay free to talk. Calls that would make it wait for a thread are
 refused. Threads are told to keep their line in the list current, and to ask you when only you can decide.
 
-The exact words are in [`prompt.ts`](../prompt.ts).
+The exact words are in [`src/agents/prompt.ts`](../src/agents/prompt.ts).
 
 ## Tools for agents
 
