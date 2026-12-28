@@ -24,6 +24,9 @@ message for you to change.
 and **Add to Projects** in its ⋯ puts it back with everything in it. To turn a session you already have into a project,
 open **Project** from its **+** menu and choose **Make it a project**.
 
+A session is one project. A second can't be made in it. If it has two all the same, because one was moved in, the panel
+and the agents use the first one made.
+
 ## Threads
 
 The Project panel opens by itself the first time you see a project on a device. Later it is in the **+** menu after the
