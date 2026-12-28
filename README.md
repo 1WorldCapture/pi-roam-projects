@@ -8,7 +8,7 @@ Tell it what has to happen. It splits the work into threads that run at the same
 
 ## Install
 
-In Pi Roam, press the gear at the bottom of the sidebar and open **Plugins** under **This Pi**. Choose **Add plugin** and enter:
+In Pi Roam, open **Coding**, press the gear at the bottom of the sidebar and choose **Plugins** under **This Pi**. Press **Add plugin** and enter:
 
 ```text
 git:github.com/benvinegar/pi-roam-projects
