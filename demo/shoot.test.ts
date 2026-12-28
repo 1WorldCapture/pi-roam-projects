@@ -1,5 +1,5 @@
 // Takes the README's pictures: the plugin in the real app, in a browser, with real workers and scripted models, playing
-// the made-up project of `scene.ts`. Each picture is written light and dark, at twice its size. See `demo/README.md`.
+// the made-up project of `scene.ts`. Each picture is written at twice its size. See `demo/README.md`.
 //
 // Run it with `demo/shoot.sh`.
 import assert from "node:assert/strict";
@@ -56,7 +56,7 @@ async function stage(plugins: readonly string[], base: string) {
 			plugins: [...plugins, await demoModels(join(base, "models"))],
 			as: owner,
 			viewport: WINDOW,
-			colorScheme: "light",
+			colorScheme: "dark",
 			ownServer: "the demo's own",
 		},
 		context,
@@ -81,22 +81,14 @@ async function stage(plugins: readonly string[], base: string) {
 		const { width, height, phone } = viewport;
 		await browser.call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: phone });
 	};
-	/** Writes picture `name`, light and dark, in a thin frame; `clip` in the page's own pixels, else the whole window. */
-	const shot = async (name: string, clip?: Box) => {
-		for (const scheme of ["dark", "light"] as const) {
-			await browser.colorScheme(scheme);
-			await pause(700);
-			await writeFile(join(OUT, `${name}-${scheme}.png`), await framed([await capture(clip)], scheme));
-		}
+	/** Writes picture `name` in a thin frame; `clip` in the page's own pixels, else the whole window. */
+	const shot = async (name: string, clip?: Box, width?: number) => {
+		await pause(700);
+		await write(name, [await capture(clip)], width);
 	};
-	/** The panel's list and its machines, side by side: two captures in one frame. */
-	const pair = async (name: string, first: (scheme: "light" | "dark") => Promise<string>, second: typeof first) => {
-		for (const scheme of ["dark", "light"] as const)
-			await writeFile(
-				join(OUT, `${name}-${scheme}.png`),
-				await framed([await first(scheme), await second(scheme)], scheme),
-			);
-	};
+	/** Writes captures, side by side in one frame, as picture `name`, at least `width` wide. */
+	const write = async (name: string, captures: readonly string[], width?: number) =>
+		writeFile(join(OUT, `${name}.png`), await framed(captures, width));
 	const capture = async (clip?: Box): Promise<string> => {
 		const whole = await browser.evaluate<Box>("({ x: 0, y: 0, width: innerWidth, height: innerHeight })");
 		const { data } = (await browser.call("Page.captureScreenshot", {
@@ -106,15 +98,18 @@ async function stage(plugins: readonly string[], base: string) {
 		return data;
 	};
 	const framer = await Browser.start();
-	/** A capture with round corners and a hairline round it, see-through outside: it sits on GitHub's page, light or dark. */
-	const framed = async (pictures: readonly string[], scheme: "light" | "dark"): Promise<Buffer> => {
-		const line = scheme === "dark" ? "#3d444d" : "#d1d9e0";
+	/**
+	 * Captures with round corners and a hairline round them, see-through outside: they sit on GitHub's page, light or dark.
+	 * Markdown can't give a picture a width, so a small one is made `width` wide with see-through space to its right.
+	 */
+	const framed = async (pictures: readonly string[], width = 0): Promise<Buffer> => {
+		const line = "#3d444d";
 		const clip = await framer.evaluate<Box>(`(async () => {
 			document.body.style.cssText = "margin:0;background:transparent";
-			document.body.innerHTML = '<div style="display:inline-flex;gap:2px;background:${line};border:2px solid ${line};border-radius:20px;overflow:hidden">${'<img style="display:block">'.repeat(pictures.length)}</div>';
+			document.body.innerHTML = '<main style="display:inline-block;min-width:${width}px"><div style="display:inline-flex;gap:2px;background:${line};border:2px solid ${line};border-radius:20px;overflow:hidden">${'<img style="display:block">'.repeat(pictures.length)}</div></main>';
 			const all = ${JSON.stringify(pictures)};
 			await Promise.all([...document.querySelectorAll("img")].map((e, at) => { e.src = "data:image/png;base64," + all[at]; return e.decode(); }));
-			const { width, height } = document.querySelector("div").getBoundingClientRect();
+			const { width, height } = document.querySelector("main").getBoundingClientRect();
 			return { x: 0, y: 0, width, height };
 		})()`);
 		await framer.size({ width: Math.ceil(clip.width), height: Math.ceil(clip.height), phone: false });
@@ -150,7 +145,7 @@ async function stage(plugins: readonly string[], base: string) {
 		if (process.env.DEMO_CLOCK === undefined) return;
 		await writeFile(process.env.DEMO_CLOCK, `+${passed}m`);
 		// Every process reads the clock's file once a second.
-		await pause(1500);
+		await pause(3000);
 	};
 	const go = (sign: string) => writeFile(join(base, sign), "");
 	const answered = async (count: number) => {
@@ -183,7 +178,7 @@ async function stage(plugins: readonly string[], base: string) {
 		wait,
 		size,
 		shot,
-		pair,
+		write,
 		boxOf,
 		point,
 		later,
@@ -230,7 +225,7 @@ it("plays the project", { timeout: 600_000 }, async () => {
 	await landingPictures(base);
 	const copy = await pluginCopy();
 	const s = await stage([copy.dir], base);
-	const { browser, server, shot, pair, capture, boxOf, point, later, go, answered, say, pause, wait } = s;
+	const { browser, server, shot, write, capture, boxOf, point, later, go, answered, say, pause, wait } = s;
 	const second = join(homedir(), "waymark");
 	await mkdir(second, { recursive: true });
 	try {
@@ -324,12 +319,14 @@ it("plays the project", { timeout: 600_000 }, async () => {
 		await say(scene.ASK.crash);
 		await answered(1);
 		await pull(base, 212, { ...CRASH, headRefOid: "4be19c07d2", statusCheckRollup: [{ conclusion: "FAILURE" }] });
+		await wait("document.querySelector('[data-projects-panel]')?.textContent.includes('Trying to repeat')");
 		await later(12);
 		await go("crash");
 		await answered(2);
 		// The failed check reaches the thread by itself; it answers there.
-		await later(6);
 		await wait("document.querySelector('[data-projects-group=\"working\"]')?.textContent.includes('older phones')");
+		await pause(2000);
+		await later(6);
 		await pull(base, 212, { ...CRASH, headRefOid: "a07c55e1f3", statusCheckRollup: [{ conclusion: "SUCCESS" }] });
 		await go("fixed");
 		await wait("document.querySelector('[data-projects-group=\"ready\"]')?.textContent.includes('older phones')");
@@ -365,19 +362,17 @@ it("plays the project", { timeout: 600_000 }, async () => {
 			await browser.settled("[data-projects-thread]");
 		};
 		// What works where, beside the machines it may work on.
-		const half = async (tab: string, from: string, scheme: "light" | "dark") => {
+		const half = async (tab: string, from: string) => {
 			await toTab(tab);
-			await browser.colorScheme(scheme);
 			await pause(900);
 			const { x, width } = await boxOf(0, panel);
 			const { y } = await boxOf(tab === "threads" ? 14 : 4, from);
 			return capture({ x, y, width, height: 432 });
 		};
-		await pair(
-			"machines",
-			(scheme) => half("threads", '[data-projects-group="ready"]', scheme),
-			(scheme) => half("machines", "[data-projects-tabs]", scheme),
-		);
+		await write("machines", [
+			await half("threads", '[data-projects-group="ready"]'),
+			await half("machines", "[data-projects-tabs]"),
+		]);
 		await toTab("threads");
 		await say(scene.ASK.dashboard);
 		await answered(5);
@@ -397,12 +392,16 @@ it("plays the project", { timeout: 600_000 }, async () => {
 			`[...document.querySelectorAll("[data-transcript-user]")].at(-1).setAttribute("data-test-next", "")`,
 		);
 		const next = await boxOf(14, "[data-test-next]");
-		await shot("card", {
-			x: SIDEBAR + 2,
-			y: from.y,
-			width: WINDOW.width - PANEL - SIDEBAR - 4,
-			height: next.y + next.height - from.y,
-		});
+		await shot(
+			"card",
+			{
+				x: SIDEBAR + 2,
+				y: from.y,
+				width: WINDOW.width - PANEL - SIDEBAR - 4,
+				height: next.y + next.height - from.y,
+			},
+			1500,
+		);
 		await point();
 		// The panel alone, wide enough to read in a page of text.
 		await s.size(WIDE);

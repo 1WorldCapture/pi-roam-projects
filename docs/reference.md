@@ -57,10 +57,7 @@ uncommitted changes.
 
 ## Pull requests
 
-<p><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/checks-dark.png">
-  <img src="images/checks-light.png" alt="A thread in the panel. The plugin tells it that checks failed on its pull request, and the thread answers that it fixed the cause and pushed.">
-</picture></p>
+![A thread hears that checks failed on its pull request, and answers that it fixed the cause and pushed.](images/checks.png)
 
 Pi asks GitHub every two minutes about the open pull requests that threads opened with `gh pr create`. The thread that
 opened one is told when
@@ -80,10 +77,7 @@ panel their state is at most a minute old. They are followed only while Pi is ru
 
 ## Context
 
-<p><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/context-dark.png">
-  <img src="images/context-light.png" alt="The Context tab: instructions, shared memory, two pinned files and the project's files.">
-</picture></p>
+![The Context tab: instructions, shared memory, two pinned files and the project's files.](images/context.png)
 
 **Instructions** are yours, and every agent of the project gets them. **Memory** is what the agents tell each other:
 decisions, requirements, pitfalls. You can edit both.
@@ -96,9 +90,9 @@ Adding a file doesn't copy it, and removing it from the project leaves the file 
 
 ## Machines
 
-Threads start only on the machines ticked here, in the folder you choose. Starting one anywhere else is refused. With
-none ticked, threads run where the project does. The orchestrator is told how many open threads each machine has, and to
-start with the least busy one.
+A new project's own machine is ticked, and one always stays ticked. Once you change anything here, starting a thread on a
+machine that isn't ticked is refused. The orchestrator is told the folder you chose on each machine, but another folder
+there isn't refused. It is also told how many open threads each machine has, and to start with the least busy one.
 
 A thread's commands, files and VMs are on its machine. The agent itself is part of Pi and stays where Pi runs, so Pi has
 to keep running.

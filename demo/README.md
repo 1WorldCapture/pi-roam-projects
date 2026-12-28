@@ -1,8 +1,8 @@
 # The README's pictures
 
 `demo/shoot.sh` takes them again after a change to the interface. It starts a Pi Roam of its own with the plugin in it,
-plays a made-up project (Waymark, a hiking map app) with scripted agents, and writes each picture to `docs/images`, light
-and dark. No model runs, and nothing of your own Pi is read.
+plays a made-up project (Waymark, a hiking map app) with scripted agents, and writes each picture to `docs/images`. They
+are dark on every page: Pi's plugin page shows only plain Markdown, which can't choose a picture by theme. No model runs, and nothing of your own Pi is read.
 
 ```sh
 npm install --ignore-scripts

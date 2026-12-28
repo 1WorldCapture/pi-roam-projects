@@ -2,29 +2,25 @@
 
 **Talk to one agent. It runs the others.**
 
-<p><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.png">
-  <img src="docs/images/hero-light.png" alt="A project in Pi Roam. On the left, a conversation: someone asks for offline maps, faster search and a landing page, and the agent answers that four threads are on it. On the right, the Project panel lists the threads: one waits for a decision, one is ready for review with a pull request, three are working.">
-</picture></p>
+![A project: on the left the chat with its agent, on the right the panel with its threads. One waits for a decision, one is ready for review with a pull request, three are working.](docs/images/hero.png)
 
 Tell it what has to happen. It splits the work into threads that run at the same time, and the ones that touch code get a git worktree of their own. The panel shows where each of them stands. Open one and talk to it directly, or leave it alone until it has a question.
 
 ## Install
 
-On Pi Roam's Plugins page, choose **Add plugin** and enter:
+In Pi Roam, press the gear at the bottom of the sidebar and open **Plugins** under **This Pi**. Choose **Add plugin** and enter:
 
 ```text
 git:github.com/benvinegar/pi-roam-projects
 ```
 
-Then press **+** next to Projects in the sidebar. You need Pi Roam 1.12 or newer, `git`, and [`gh`](https://cli.github.com) if you want pull requests.
+Then press **+** next to Projects in the sidebar.
+
+You need Pi Roam 1.12 or newer, and `git` and `npm` on the machine it runs on. Pi's installer doesn't bring npm. Without it, all you see is "installing its dependencies failed". For pull requests you also need [`gh`](https://cli.github.com).
 
 ## Keep typing
 
-<p><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/card-dark.png">
-  <img src="docs/images/card-light.png" width="560" alt="The line for four threads, with a card that lists them: one is waiting on you, three are working, each with a sentence on where it stands. Under it the person has already asked for the next thing.">
-</picture></p>
+![The line for four threads and the card it opens: one is waiting on you, three are working, each with a sentence on where it stands.](docs/images/card.png)
 
 The agent you talk to never sits waiting for a thread. When it tries, the plugin refuses the call. So if you think of something else halfway through, just say it. That usually becomes a thread too.
 
@@ -32,28 +28,19 @@ Threads started together take up one line in the chat. Point at it to see how ea
 
 ## It asks when it's your call
 
-<p><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/question-dark.png">
-  <img src="docs/images/question-light.png" alt="A thread opened in the panel. It asks whether to ship a search index that makes the app 18 MB larger, with two answers to choose from.">
-</picture></p>
+![A thread asks whether to ship a search index that makes the app 18 MB larger, with two answers to choose from.](docs/images/question.png)
 
 A question puts an amber dot on the project and moves the thread to the top of the list. Failed checks, merge conflicts and a maintainer's review don't come to you first. They go back to the thread that opened the pull request, and it carries on from there.
 
 ## Use the other computer too
 
-<p><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/machines-dark.png">
-  <img src="docs/images/machines-light.png" alt="Two halves of the panel: threads marked with the machine they run on, and the list of machines threads may use.">
-</picture></p>
+![Threads marked with the machine they run on, and the list of machines threads may use.](docs/images/machines.png)
 
 Tick the machines threads may run on. Any machine you've added to Pi will do. If one has [Boxery](https://github.com/modem-dev/boxery), tick the box below it and threads do their builds and tests in a VM. The agents themselves stay in your Pi, so leave it running.
 
 ## Ask for a dashboard
 
-<p><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.png">
-  <img src="docs/images/dashboard-light.png" alt="The Project panel showing a release dashboard in a tab of its own: nine days left, the steps done for each piece of work, and a battery chart.">
-</picture></p>
+![A release dashboard in a tab of its own: nine days left, the steps done for each piece of work, and a battery chart.](docs/images/dashboard.png)
 
 Or a checklist, or a map. Pi makes it in the project and gives it a tab beside the threads.
 
