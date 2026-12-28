@@ -20,8 +20,9 @@ Projects have a section above your sessions, the newest activity first. An amber
 **+** makes a project with a name and a folder. A new project's empty chat offers a few ways to begin, each a first
 message for you to change.
 
-**Remove from Projects**, in a row's ⋯, only takes the project off this list. To turn a session you already have into a
-project, open **Project** from its **+** menu and choose **Make it a project**.
+**Remove from Projects**, in a row's ⋯, only takes the project off this list. The session is then among your others below,
+and **Add to Projects** in its ⋯ puts it back with everything in it. To turn a session you already have into a project,
+open **Project** from its **+** menu and choose **Make it a project**.
 
 ## Threads
 
@@ -90,9 +91,10 @@ Adding a file doesn't copy it, and removing it from the project leaves the file 
 
 ## Machines
 
-A new project's own machine is ticked, and one always stays ticked. Once you change anything here, starting a thread on a
-machine that isn't ticked is refused. The orchestrator is told the folder you chose on each machine, but another folder
-there isn't refused. It is also told how many open threads each machine has, and to start with the least busy one.
+Threads start only on the machines ticked here. A new project has only its own machine ticked, and one always stays
+ticked. Starting a thread on any other machine is refused. A thread that runs on one already goes on there. The
+orchestrator is told the folder you chose on each machine, but another folder there isn't refused. Once you ticked
+machines yourself, it is also told how many open threads each has, and to start with the least busy one.
 
 A thread's commands, files and VMs are on its machine. The agent itself is part of Pi and stays where Pi runs, so Pi has
 to keep running.
@@ -150,5 +152,6 @@ npm run check
 npm test
 ```
 
-`PROJECTS_SHOTS=<folder> npm test` keeps a screenshot of each step of the end-to-end tests. To try changes in your own
-Pi, add this folder as a plugin source and press **Apply** after each edit.
+`PROJECTS_SHOTS=<folder> npm test` keeps a screenshot of each step of the end-to-end tests. Two tests need a second
+machine, which is yours over SSH: they are skipped unless `ssh 127.0.0.1` works without a password. To try changes in your
+own Pi, add this folder as a plugin source and press **Apply** after each edit.
