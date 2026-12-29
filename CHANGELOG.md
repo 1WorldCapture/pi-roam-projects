@@ -1,27 +1,37 @@
 # Changelog
 
-## [Unreleased]
+A project is a session whose agent, the orchestrator, gives work to threads: agents of their own that you can read and
+write to.
 
-- The conversation shows where work goes to a thread and which thread a reply comes from: a line with the thread's name,
-  which opens it. Pointing at it shows the thread's steps and state.
-- Threads started or given more work together are one line, whose card lists them all with their state. Only the line of a
-  thread's report has a curve, down to the reply it led to.
-- A line above the composer names the threads that work now, on a chip of its own that the conversation scrolls under.
-- Threads can give their steps and tick them off, with the note they write already.
-- A thread starts on a ticked machine given by its name too, not only by its id.
-- **Changed:** the ticks in Machines count from the start. A new project's threads run only on its own machine, the one
-  shown ticked, until you tick others. Before, they could start on any machine until you changed a tick. Projects with
-  ticks you set stay as they are, and threads that run elsewhere already go on.
-- Agents can't move a thread to a machine that isn't ticked either, nor can a thread move itself there. One that already
-  runs on such a machine goes on.
-- **Add to Projects**, in the ⋯ of a project you removed from the list, puts it back with everything in it.
-- Pi's **New** lists call it Project with threads, apart from Pi's own Project, and make one only in a session.
-- An artifact is no longer New once a custom view showed it.
-- A thread's picture that isn't there says so by its name, in place of an empty box.
-- A session is one project: a second can't be made in it. One that has two already uses the first everywhere, where
-  agents used the last and so missed its instructions, memory and ticks. Nothing is deleted.
-- A project made with Pi's **New here** in a session is under Projects at once.
+## [0.8.0]
+
+### Changed
+
+- **Threads run only on the machines ticked in the Machines tab, from the start.** A new project has just its own machine
+  ticked, so tick the others you want used. Before, threads could start on any machine until you changed a tick.
+  Projects whose ticks you set keep them, and threads already running elsewhere carry on.
+- Agents can't move a thread to a machine that isn't ticked, and a thread can't move itself there.
+- A session holds one project: a second can't be made in it. In a session that already has two, the panel and the agents
+  now both use the first, where the agents used the last and missed your instructions, memory and ticks. Nothing is
+  deleted.
+- Pi's **New** lists call a project "Project with threads", to tell it from Pi's own Project, and offer it only in a
+  session.
+
+### Added
+
+- The conversation shows where work goes to a thread and which thread's report led to a reply: a line with the thread's
+  name, which opens it. Point at it for the thread's steps and state. Threads started or written to together share a line.
+- A line above the composer names the threads at work now.
+- Threads can list their steps and tick them off as they go.
+- **Add to Projects**, in the ⋯ of a project you removed from the sidebar's list, puts it back with everything in it.
+- Agents can name the machine a thread starts on, instead of giving its id.
 - The only ticked machine says why it can't be unticked: threads need at least one.
+
+### Fixed
+
+- A project made with Pi's **New here** in a session shows under Projects at once.
+- An artifact is no longer marked New once you saw it in a custom view.
+- A thread's picture whose file is gone shows its name instead of an empty box.
 - On a phone, the dot of a project that needs you no longer touches its name.
 
 ## [0.7.0]
