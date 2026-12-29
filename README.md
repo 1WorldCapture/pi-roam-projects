@@ -14,6 +14,14 @@ In Pi Roam, open **Coding**, press the gear at the bottom of the sidebar and cho
 git:github.com/benvinegar/pi-roam-projects
 ```
 
+Or, for released versions only:
+
+```text
+npm:@benvinegar/pi-roam-projects
+```
+
+The npm line doesn't work in the Mac app yet, nor in a Pi from the pi.dev install script: "npm isn't available to this Pi". Use the first line there.
+
 Then press **+** next to Projects in the sidebar.
 
 You need Pi Roam 1.12 or newer, and `git` and `npm` on the machine it runs on. Pi's installer doesn't bring npm. Without it, all you see is "installing its dependencies failed". For pull requests you also need [`gh`](https://cli.github.com).

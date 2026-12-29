@@ -169,8 +169,20 @@ changed, run `npm install --ignore-scripts` again first: until then Pi keeps the
 Pi takes one copy of a plugin. If you installed it from GitHub, remove that source first (the plugin's page, **Source**,
 **Remove**). Your projects stay stored in between and are back, unchanged, once the folder is added.
 
+### Change from GitHub to npm
+
+GitHub gives you every change on `main`, npm the released versions. To change over, open the plugin's page, press
+**Remove** under **Source**, then **Add plugin** with `npm:@benvinegar/pi-roam-projects`. Pi refuses the second source
+while the first is there. Your projects, their threads and settings are back once it is added.
+
+Pi takes npm only from the Node it runs on, and the Node of the Mac app and of the pi.dev install script comes without
+it. There, stay with GitHub: adding the npm line fails with "npm isn't available to this Pi".
+
 ### Release
 
 1. Set the same version in `package.json` and `plugin.json`, and give the changelog's Unreleased part that number.
 2. Run `npm install --ignore-scripts`, `npm run check` and `npm test`.
-3. Commit and push to `main`. Pi's **Check for updates** finds it there.
+3. Commit and push to `main`. Who installed from GitHub gets it with **Check now** on Pi's Plugins page.
+4. In a clean checkout of that commit, look through `npm pack --dry-run`, then run `npm publish`. A version can never be
+   published twice, not even after it was taken down.
+5. Tag the commit `v<version>` and push the tag.
