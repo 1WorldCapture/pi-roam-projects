@@ -158,5 +158,19 @@ npm test
 ```
 
 `PROJECTS_SHOTS=<folder> npm test` keeps a screenshot of each step of the end-to-end tests. Two tests need a second
-machine, which is yours over SSH: they are skipped unless `ssh 127.0.0.1` works without a password. To try changes in your
-own Pi, add this folder as a plugin source and press **Apply** after each edit.
+machine, which is yours over SSH: they are skipped unless `ssh 127.0.0.1` works without a password.
+
+### Run it from a folder
+
+To try changes in your own Pi, clone the repository, run `npm install --ignore-scripts` in it, and give **Add plugin** the
+folder's full path in place of the address on GitHub. Press **Apply** after each edit. When `package.json` or the lock file
+changed, run `npm install --ignore-scripts` again first: until then Pi keeps the version it runs.
+
+Pi takes one copy of a plugin. If you installed it from GitHub, remove that source first (the plugin's page, **Source**,
+**Remove**). Your projects stay stored in between and are back, unchanged, once the folder is added.
+
+### Release
+
+1. Set the same version in `package.json` and `plugin.json`, and give the changelog's Unreleased part that number.
+2. Run `npm install --ignore-scripts`, `npm run check` and `npm test`.
+3. Commit and push to `main`. Pi's **Check for updates** finds it there.
