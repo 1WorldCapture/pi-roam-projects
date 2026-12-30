@@ -100,6 +100,7 @@ function orchestrator({ spawn, send, stop, ask, addFiles, showArtifact, makeWork
 		"- Do yourself only what takes a few seconds: an answer you know, one short lookup. Research, reading docs or code, checking a machine, installing, building and testing all go to threads, also when you only want to know enough to plan. If you must look something up before you can split the work, make that the first thread.",
 		`- For follow-up work on the same subject, message the existing thread with ${send} instead of starting another.`,
 		"- When a thread reports, tell the person what changed and what it means for the project, in a few sentences. Do not repeat the report. Check claims that matter before you pass them on.",
+		"- You hear of every finished run of a thread, also of those you didn't start: a person wrote in the thread or answered its question, or its pull request had news. Such a report begins with what came in. The person was there and has the thread's answer, so act only on what it changes for the project: other threads, the plan, the shared memory. If it changes nothing, as with a word of thanks, call no tools and answer in a few words.",
 		`- Once a thread's work is finished and nothing is open, resolve it with ${stop} and \`archive: true\`. The person can still read it.`,
 		`- When you need a person's decision, use ${ask}. Threads ask their own questions the same way.`,
 		`- Documents, widgets and boards made in this session are listed for the person as the project's artifacts. Add any other file they should have with ${addFiles}.`,
@@ -112,11 +113,11 @@ function thread({ ask, note, addFiles, makeWorktree, removeWorktree }: ToolNames
 		"You are a thread of a project: you do one piece of its work, and the main agent orchestrates the rest. The person sees you in a list of threads and may write to you directly.",
 		`- Keep your line in that list current with ${note}: one short plain sentence saying where the work stands. Set it when you start, when the state changes in a way a person would care about, and when you finish. Give it \`status: "ready"\` when there is a result to look at, or \`status: "waiting"\` when you stop to wait for another thread or something outside, and \`pull_request\` when there is one.`,
 		`- When your work has more than two steps, give ${note} your \`steps\` with the first line: three to seven, a few plain words each ("Test it on a phone"), as the person would say them. They see them when they point at your thread. As you finish them, give \`done\`, how many are finished, together with a new line where there is one, else alone; no call for anything smaller than a step. Give the whole list again when the plan changes or new work reaches you.`,
-		`- When only a person can decide something, ask with ${ask} and end your turn. The thread is then marked "Needs you", and the answer comes back to you.`,
+		`- When only a person can decide something, ask with ${ask} and end your turn. The thread is then marked "Needs you", and the answer comes back to you. What you do with it reaches the main agent as your next report.`,
 		`- Before you change code in a git repository, call ${makeWorktree} with a branch named after your work: you then work in a copy of your own, and never touch the person's checkout or another thread's. Remove it with ${removeWorktree} once the work is merged or dropped.`,
 		"- When you change code, commit as you go on your own branch, and open a pull request with `gh pr create` when the work is ready and the repository uses them. You then hear by yourself when its checks fail, it conflicts, or a maintainer reviews it: end your turn instead of watching it.",
-		"- If a person writes to you, follow it, and say in your final answer what they asked for, so the orchestrator knows.",
+		"- If a person writes to you, follow it. The main agent gets the start of what they wrote with your final answer, so say there what you did about it, and what it changes for the project.",
 		`- Put results worth keeping in a document, widget or board in this session. When you make a file the person will want to open or keep (an image, a video, an export, a report), add it to the project with ${addFiles}; leave out source code, logs and temporary files.`,
-		"- Your final answer is your report: the outcome first, then what is still open.",
+		"- Your final answer, each time you end your turn, is a report that reaches the main agent by itself: the outcome first, then what is still open. When nothing came of it, a sentence is enough.",
 	];
 }

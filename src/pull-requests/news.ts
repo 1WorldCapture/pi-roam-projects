@@ -49,5 +49,5 @@ export function newsText({ url, kind, mark, by, wake }: News): string {
 		wake === WAKES_MAX
 			? ` This is automatic notice ${wake} of ${WAKES_MAX} for this pull request, the last one: if this doesn't settle it, ask the person.`
 			: "";
-	return `${what} If you have dealt with this already, just say so.${last} Keep your line in the project current, and tell the main agent only if the result changes the plan.`;
+	return `${what} If you have dealt with this already, just say so.${last} Keep your line in the project current. The main agent gets your final answer: say in a sentence or two what you did and whether it changes the plan.`;
 }

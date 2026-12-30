@@ -1,6 +1,7 @@
 // A project on a session's worker: while the session holds one, its agents get the prompt of their role (the main
-// conversation orchestrates, every other one is a thread) and the tool that sets a thread's note, and the orchestrator is
-// refused calls that wait for a thread: they would hold the person's messages back.
+// conversation orchestrates, every other one is a thread) and the tool that sets a thread's note, the orchestrator is
+// refused calls that wait for a thread (they would hold the person's messages back), and it hears of each finished run of
+// a thread (`src/agents/reports.ts`).
 
 import {
 	agentTool,
@@ -36,6 +37,7 @@ import {
 	answered,
 	defineTool,
 	getThingWith,
+	SessionHarness,
 	SessionSettings,
 	thingHarness,
 } from "@earendil-works/pi-roam/v1/worker/harness";
@@ -62,6 +64,7 @@ import {
 	threadNow,
 } from "./src/agents/places.ts";
 import { NO_WAITING, projectPrompt, type ToolNames, waitsForThread } from "./src/agents/prompt.ts";
+import { threadReports } from "./src/agents/reports.ts";
 import { BRANCH_PATTERN, makeWorktree, REPO_PATTERN, removeWorktree } from "./src/agents/worktrees.ts";
 import { pullsIn } from "./src/pull-requests/pulls-in.ts";
 import { samePin } from "./src/shared/items.ts";
@@ -99,6 +102,7 @@ const NAMES: ToolNames = {
 export default defineFacet((host) => {
 	contribute(host, projectsPlugin.id("project-part"), (self) => {
 		const settings = self.registry(SessionSettings);
+		const reports = threadReports({ settings, harness: self.registry(SessionHarness) });
 		/** Whether a conversation is the orchestrator's; `undefined` while the session's settings aren't known. */
 		const orchestrates = (conversation: Parameters<typeof conversationKey>[0]) => {
 			const now = settings.value;
@@ -219,7 +223,8 @@ export default defineFacet((host) => {
 			// The panel's, too: one living above the session, or a second one here, is not this session's.
 			const project = firstProject(things.filter(({ depth }) => depth === 0));
 			held = project?.thing;
-			if (project === undefined) return {};
+			// A report on its way still arrives once the project is gone.
+			if (project === undefined) return { tasks: reports.tasks };
 			const read = withTicks(project.ref, "read");
 			placesNow = () => read?.places.value ?? [];
 			sessionNow = () => here.info.value.workspace;
@@ -235,7 +240,9 @@ export default defineFacet((host) => {
 			return {
 				description:
 					"This session's project: the line each thread shows in the person's list, the project's files and shared memory, and worktrees for threads.",
-				hooks: [neverWait, onlyPlaces, pullsOpened],
+				hooks: [neverWait, onlyPlaces, pullsOpened, ...reports.hooks],
+				tasks: reports.tasks,
+				effect: reports.catchUp,
 				tools: [
 					noteTool(project.thing),
 					addFilesTool(project.thing, locationOf),

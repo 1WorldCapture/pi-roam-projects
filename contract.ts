@@ -314,3 +314,9 @@ export const SessionItems = projectsPlugin.selection("session-items", {
 	depth: "here",
 	sort: [{ by: "touchedAt", dir: "desc" }],
 });
+
+/**
+ * What others said in a thread's run that Pi reports, written into the orchestrator's conversation just before that
+ * report. The page shows nothing for it: the report's line leads to the thread, where it was said.
+ */
+export const HeardEntry = projectsPlugin.entry<{ readonly thread: string }>("heard");

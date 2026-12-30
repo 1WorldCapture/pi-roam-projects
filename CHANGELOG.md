@@ -3,6 +3,15 @@
 A project is a session whose agent, the orchestrator, gives work to threads: agents of their own that you can read and
 write to.
 
+## Unreleased
+
+### Fixed
+
+- **The orchestrator now hears of everything its threads finish.** When you wrote in a thread, answered its question, or
+  GitHub had news of its pull request, the thread did the work and the orchestrator never learned of it. Each finished
+  run now reaches it once, with the start of what you or the news said, also after a restart of Pi. This holds for the
+  threads you have already, from their next run on; what went unheard before stays so.
+
 ## [0.8.0]
 
 ### Changed

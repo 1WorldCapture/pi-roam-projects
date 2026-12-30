@@ -51,6 +51,12 @@ means that the reply under it came from that thread's report. Threads that one s
 such as "4 threads", with the name of the first (of two, both names). It comes as that script ends. Two scripts make two
 lines, as do calls outside a script.
 
+The orchestrator hears of every run a thread finishes, once: of the work it gave, and of what followed when you wrote in the
+thread, answered its question, or its pull request had news. It gets the start of what was said with the thread's answer,
+and a line in the conversation shows it like any other report. A run that failed or that you stopped is told too. One the
+orchestrator stopped itself is not. If nothing changes for the project, as when you only say thanks, it is told to answer in
+a few words. What comes in while it works, or while Pi restarts, waits for it.
+
 Point at a line, or reach it with the keyboard, for its card. One thread's card has its steps, what it waits for and its
 state. The card of several lists them all with how each stands now, and a press on one opens it. On a touch screen a tap
 shows the card. A line above the composer names the threads that work now.
@@ -116,7 +122,7 @@ removes the view, which never deletes the artifact. Everyone in the project sees
 ## What agents are told
 
 The orchestrator is told to give work to threads and stay free to talk. Calls that would make it wait for a thread are
-refused. Threads are told to keep their line in the list current, and to ask you when only you can decide.
+refused. Reports of runs it didn't start say who or what did. Threads are told to keep their line in the list current, and to ask you when only you can decide.
 
 The exact words are in [`src/agents/prompt.ts`](../src/agents/prompt.ts).
 
