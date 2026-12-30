@@ -286,6 +286,26 @@
 	-webkit-line-clamp: 2;
 }
 
+/* A thread at work that has been quiet for long, with Stop. */
+.quiet {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 var(--semantic-dimension-space-gap-small);
+	padding-inline: calc(
+			var(--semantic-dimension-space-padding-small) +
+			var(--semantic-dimension-size-icon) +
+			var(--semantic-dimension-space-gap-small)
+		)
+		var(--semantic-dimension-space-padding-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.quietStop {
+	margin-inline-start: auto;
+}
+
 /* What a thread asks, under its name. */
 .asks {
 	display: flex;

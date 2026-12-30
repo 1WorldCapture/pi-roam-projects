@@ -5,7 +5,7 @@ import { afterEach, it } from "node:test";
 import { BACKGROUND_CONTEXT as context, PI_WORKSPACE, Workspace } from "@earendil-works/pi-roam/v1";
 import { DESKTOP, type OpenedPage, openPage, owner, PHONE, person } from "@earendil-works/pi-roam/v1/testing";
 import { knownConflicts } from "./card-conflicts.ts";
-import { openWorld, type World } from "./session-world.ts";
+import { isBusy, openWorld, type World } from "./session-world.ts";
 
 let w: World | undefined;
 let page: OpenedPage | undefined;
@@ -281,12 +281,13 @@ it("shows it on a phone, in the light", async () => {
 	const { world, browser } = await asking(
 		{
 			"Export review comments": { asks: ask(LONG, PLACES), after: ["CHOSEN."] },
+			"Create the clips": { asks: WORKS, after: [] },
 			"Check narrow terminals": {
 				asks: ask("Which width?", ["80 columns", "100 columns"]),
 				after: ["WIDTH CHOSEN."],
 			},
 		},
-		{ viewport: PHONE, dark: false },
+		{ viewport: PHONE, dark: false, held: 1 },
 	);
 	await toPanel();
 	const row = await inRow("Check narrow terminals");
@@ -300,7 +301,9 @@ it("shows it on a phone, in the light", async () => {
 		false,
 		"no keyboard comes up",
 	);
-	await shot("6-phone-light");
+	await pass(38);
+	await browser.wait("document.querySelector('[data-projects-quiet]') !== null");
+	await shot("6-phone");
 	await browser.click(`${row} [data-coding-answer="100 columns"]`);
 	await browser.click(`${row} [type="submit"]`);
 	await browser.wait(`${ROW("Check narrow terminals")} === undefined`);
@@ -314,13 +317,16 @@ const toPanel = async () => {
 	const tab = `[...document.querySelectorAll('[role="tab"]')].find((e) => e.textContent.includes("Project"))`;
 	await browser.wait(`${tab} !== undefined`);
 	await browser.evaluate(`${tab}.click()`);
-	await browser.settled("[data-projects-panel]");
+	await browser.settled('[data-projects-panel] [data-projects-group="needs"] [data-projects-thread]');
 };
 
 it("asks nothing of someone who may only read", async () => {
 	const { browser } = await asking(
-		{ "Export review comments": { asks: ask("Should resolved comments be sent too?", ["Yes", "No"]), after: [] } },
-		{ viewer: true },
+		{
+			"Export review comments": { asks: ask("Should resolved comments be sent too?", ["Yes", "No"]), after: [] },
+			"Create the clips": { asks: WORKS, after: [] },
+		},
+		{ viewer: true, held: 1 },
 	);
 	// Someone without a composer opens the panel themselves.
 	await browser.wait(`[...document.querySelectorAll("button")].some((e) => e.ariaLabel?.startsWith("Add a view"))`);
@@ -330,8 +336,91 @@ it("asks nothing of someone who may only read", async () => {
 	const item = `[...document.querySelectorAll('[role^="menuitem"], [role="option"]')].find((e) => e.textContent.trim() === "Project")`;
 	await browser.wait(`${item} !== undefined`);
 	await browser.evaluate(`${item}.click()`);
-	await browser.settled("[data-projects-group] [data-projects-thread]");
+	await browser.settled('[data-projects-group="idle"] [data-projects-thread]');
 	await pause(1000);
 	assert.equal(await browser.evaluate("document.querySelector('[data-projects-ask]')"), null);
 	assert.equal(await browser.evaluate(`document.querySelector('[data-projects-group="needs"]')`), null);
+	await pass(38);
+	await browser.settled("[data-projects-quiet]");
+	assert.equal(
+		await browser.evaluate("document.querySelector('[data-projects-stop]')"),
+		null,
+		"nor lets them stop it",
+	);
+});
+
+/** Sets the page's clock on by `minutes`, as if the reader were back after that long. */
+const pass = (minutes: number) =>
+	page!.browser.evaluate(
+		`(() => { const now = Date.now.bind(Date); Date.now = () => now() + ${minutes} * 60_000; document.dispatchEvent(new Event('visibilitychange')); })()`,
+	);
+const WORKS =
+	'await tools.benv__projects__project__note({ line: "Rendering the second clip" }); await tools.bash({ command: "echo half > half.txt" }); await until("go");';
+
+it("says how long a thread at work has been quiet, and stops it with one press", async () => {
+	const { world, browser } = await asking(
+		{
+			"Create the clips": { asks: WORKS, after: [] },
+			"Check narrow terminals": { asks: ask("Which width?"), after: [] },
+		},
+		{ held: 1 },
+	);
+	await browser.wait(`document.querySelector('[data-projects-group="working"]') !== null`);
+	await pass(5);
+	await pause(500);
+	assert.equal(await browser.evaluate("document.querySelector('[data-projects-quiet]')"), null, "not quiet yet");
+	await pass(33);
+	await browser.settled('[data-projects-group="working"] [data-projects-quiet]');
+	assert.match(await browser.text("[data-projects-quiet]"), /^Working, quiet for 38 min\s*Stop$/);
+	assert.match(await browser.text("[data-projects-working]"), /Create the clips\s*· quiet for 38 min/);
+	assert.match(
+		await browser.text('[data-projects-group="working"]'),
+		/Rendering the second clip/,
+		"its own line stays",
+	);
+	await shot("7-quiet");
+	// Its card says it too.
+	const at = await browser.evaluate<{ x: number; y: number }>(
+		"(() => { const r = document.querySelector('[data-projects-working] button').getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 }; })()",
+	);
+	await browser.call("Input.dispatchMouseEvent", { type: "mouseMoved", ...at });
+	await browser.wait(
+		"document.querySelector('[data-projects-thread-card] [data-projects-stand]')?.textContent.includes('Working, quiet for 38 min')",
+	);
+	await browser.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 });
+	await browser.wait("document.querySelector('[data-projects-thread-card]') === null");
+	// Two presses, one stop; no question in between.
+	await browser.evaluate(
+		"(() => { const stop = document.querySelector('[data-projects-stop]'); stop.click(); stop.click(); })()",
+	);
+	await browser.wait(`document.querySelector('[data-projects-group="working"]') === null`);
+	assert.equal(await browser.evaluate("document.querySelector('[role=dialog], [role=alertdialog]')"), null);
+	const reports = await world.reports(2);
+	assert.equal(reports.length, 2);
+	assert.deepEqual(
+		reports.filter(({ name }) => name === "Create the clips").map(({ outcome }) => outcome),
+		["stopped"],
+	);
+	const left = await world.view(await world.thread("Create the clips"), (view) => !isBusy(view), "it at rest");
+	assert.ok(JSON.stringify(left.entries).includes("half.txt"), "what it did is there");
+});
+
+it("doesn't call a thread nobody heard of working for ever", async () => {
+	const { world, browser } = await asking({ "Create the clips": { asks: ask("Which size?"), after: [] } });
+	await world.unheard("Export review comments");
+	await browser.wait(
+		`document.querySelector('[data-projects-group="working"]')?.textContent.includes("Export review comments")`,
+	);
+	await pause(300);
+	await pass(3);
+	await browser.settled('[data-projects-group="idle"] [data-projects-quiet]');
+	assert.match(await browser.text("[data-projects-quiet]"), /^No news since it started/);
+	assert.equal(await browser.evaluate(`document.querySelector('[data-projects-group="working"]')`), null);
+	await browser.wait("document.querySelector('[data-projects-working]') === null");
+	assert.equal(
+		await browser.evaluate("document.querySelector('[data-subagents-summary]')"),
+		null,
+		"nor does Pi's line",
+	);
+	await shot("8-no-news");
 });

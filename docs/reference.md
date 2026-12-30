@@ -43,6 +43,12 @@ need:
 | Idle | Done or stopped, with nothing for you |
 | Resolved | Put away with **Resolve**; **Reopen** brings it back |
 
+A thread at work that did nothing for ten minutes says how long: "Working, quiet for 38 min". It may hang, or wait for a long
+build: each finished step counts as news, what a command prints meanwhile does not. **Stop** beside it ends its run, as Stop
+in the thread does, without asking, and leaves its files as they are. The orchestrator hears of the stop, never of the quiet.
+A thread that said nothing at all since you first saw it says "No news since it started" after two minutes and stands under
+Idle: its start may have failed, or its news got lost. Open it to see.
+
 Answer a question right under its thread, or in the thread: both are the same. A long question and many choices are cut
 until you press **Show more**, and of more than two questions of one thread the others show when you ask for them. Only
 people who may answer see it there.

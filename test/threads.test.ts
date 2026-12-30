@@ -1,7 +1,7 @@
 // The threads list: which group a thread is in, the line it shows, search.
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import type { EpochMs } from "@earendil-works/pi-roam/v1";
+import type { EpochMs, SessionId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import type { SubagentRow } from "@earendil-works/pi-roam/v1/sessions";
 import type { Place } from "../contract.ts";
@@ -10,7 +10,8 @@ import { projectPrompt, waitsForThread } from "../src/agents/prompt.ts";
 import { pullNow } from "../src/pull-requests/pulls.ts";
 import { pullsIn } from "../src/pull-requests/pulls-in.ts";
 import { firstProject } from "../src/shared/one-project.ts";
-import { pullGroups, threadGroups } from "../src/shared/threads.ts";
+import { isUnheard, noteUnheard, quietMinutes, seenIn } from "../src/shared/quiet.ts";
+import { isWorking, pullGroups, threadGroups } from "../src/shared/threads.ts";
 
 const row = (key: string, name: string, run: SubagentRow["run"], at: number): SubagentRow => ({
 	conversation: key as ConversationKey,
@@ -256,4 +257,40 @@ it("knows which conversation a thread's name means, and which threads follow the
 		[...conversations].filter(([, choices]) => followsMain(choices)).map(([key]) => key),
 		["5"],
 	);
+});
+
+it("tells how long a thread at work has been quiet, and which was never heard of", () => {
+	const MINUTE = 60_000;
+	const clock = (now: number, seen: Record<string, number> = {}) => ({ now, seen: new Map(Object.entries(seen)) });
+	const busy = row("2", "Render threads", { kind: "busy" }, 1);
+	assert.equal(quietMinutes(busy, clock(10 * MINUTE)), undefined);
+	assert.equal(quietMinutes(busy, clock(10 * MINUTE + 1)), 10);
+	assert.equal(quietMinutes(row("3", "Rests", { kind: "idle" }, 1), clock(99 * MINUTE)), undefined);
+	const started = row("6", "Just started", { kind: "idle" }, 0);
+	assert.equal(isUnheard(started, clock(5 * MINUTE)), false, "not seen before");
+	assert.equal(isUnheard(started, clock(5 * MINUTE, { 6: 3 * MINUTE + 1 })), false);
+	assert.equal(isUnheard(started, clock(5 * MINUTE, { 6: 3 * MINUTE })), true);
+	assert.equal(isWorking(started), true);
+	assert.equal(isWorking(started, clock(5 * MINUTE, { 6: 0 })), false);
+
+	const later = threadGroups({ ...source, clock: clock(39 * MINUTE, { 6: 0 }) });
+	assert.deepEqual(
+		later.get("working")!.map(({ name, quiet }) => [name, quiet]),
+		[["Render threads", 38]],
+	);
+	assert.deepEqual(
+		later.get("idle")!.flatMap(({ name, quiet }) => (quiet === undefined ? [] : [[name, quiet]])),
+		[["Just started", "unheard"]],
+	);
+	// A question and what is resolved say it themselves.
+	for (const group of ["needs", "resolved", "failed"] as const)
+		assert.ok(later.get(group)!.every(({ quiet }) => quiet === undefined));
+
+	const session = "s-quiet" as SessionId;
+	noteUnheard(session, [started, busy], 1);
+	noteUnheard(session, [started], 2);
+	noteUnheard(session, [], 3);
+	assert.deepEqual([...seenIn(session)], [["6", 1]], "from when it was first seen");
+	noteUnheard(session, [row("6", "Just started", { kind: "busy" }, 4)], 5);
+	assert.deepEqual([...seenIn(session)], []);
 });

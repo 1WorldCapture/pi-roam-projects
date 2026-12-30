@@ -153,6 +153,12 @@ ${body}`,
 				);
 			});
 		},
+		/** Registers a thread its worker never tells of. */
+		unheard: (name: string) =>
+			asServer(async (ctx) => {
+				const add = withTicks(await agentOf(ctx), "spawn")!;
+				await add.addAgent({ conversation: "99999" as ConversationKey, name } as never, ctx);
+			}),
 		/** The person's Stop of a thread. */
 		stop: async (thread: string) => {
 			const conversation = await world.thread(thread);

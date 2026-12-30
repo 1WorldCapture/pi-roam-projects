@@ -292,6 +292,8 @@ it("runs a project from its first message to a resolved thread", async () => {
 	);
 	await browser.enter();
 	await browser.wait(`${tabs} === 'Film studio,Film studio,Cutting room'`);
+	// The sheet closes with a step back in the history, which would call off a reload under way.
+	await browser.wait("document.querySelector('[data-projects-rename-view]') === null");
 	await browser.reload();
 	await browser.settled('[data-projects-view="shown"]');
 	await browser.wait(`${tabs} === 'Film studio,Film studio,Cutting room'`);

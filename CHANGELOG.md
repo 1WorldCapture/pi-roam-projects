@@ -3,6 +3,20 @@
 A project is a session whose agent, the orchestrator, gives work to threads: agents of their own that you can read and
 write to.
 
+## Unreleased
+
+### Added
+
+- Answer a thread's question right in the list, under **Waiting on you**, without opening the thread. A long question or
+  many choices are cut, with **Show more**.
+- A thread at work that did nothing for ten minutes says so: "Working, quiet for 38 min". **Stop** beside it ends the run,
+  as in the thread. The line above the composer and a thread's card say it too.
+
+### Fixed
+
+- A thread that was never heard of after its start no longer shows as working for ever. After two minutes it says "No news
+  since it started".
+
 ## [0.8.1]
 
 ### Fixed
@@ -11,11 +25,6 @@ write to.
   GitHub had news of its pull request, the thread did the work and the orchestrator never learned of it. Each finished
   run now reaches it once, with the start of what you or the news said, also after a restart of Pi. This holds for the
   threads you have already, from their next run on; what went unheard before stays so.
-
-### Added
-
-- Answer a thread's question right in the list, under **Waiting on you**, without opening the thread. A long question or
-  many choices are cut, with **Show more**.
 
 ## [0.8.0]
 

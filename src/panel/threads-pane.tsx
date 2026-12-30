@@ -38,6 +38,7 @@ import { usePullRefresh } from "../pull-requests/pull-refresh.ts";
 import { useProject } from "../shared/project-hold.ts";
 import styles from "../shared/projects.module.css";
 import { GROUPS, type Group, threadGroups } from "../shared/threads.ts";
+import { useClock } from "../shared/use-quiet.ts";
 import { type Asks, useWaiting, type Waiting } from "../shared/waiting.ts";
 import { Artifacts } from "./artifacts.tsx";
 import { ContextView } from "./context-view.tsx";
@@ -265,13 +266,14 @@ function ThreadList({
 	const held = project.kind === "ready" ? project.held : undefined;
 	const { notes, outputs, pulls } = held?.data ?? NOTHING;
 	const questions = waiting.get(session) ?? NO_QUESTIONS;
+	const clock = useClock(session, subagents.rows);
 	const groups = useMemo(
 		() =>
 			threadGroups(
-				{ open: subagents.rows, archived: archivedSubagents.rows, notes, outputs, pulls, questions },
+				{ open: subagents.rows, archived: archivedSubagents.rows, notes, outputs, pulls, questions, clock },
 				query,
 			),
-		[subagents, archivedSubagents, notes, outputs, pulls, questions, query],
+		[subagents, archivedSubagents, notes, outputs, pulls, questions, clock, query],
 	);
 	usePullRefresh(held, outputs);
 	const list = useRef<HTMLDivElement>(null);
@@ -327,6 +329,7 @@ function ThreadList({
 													: (output) => side.open(FilePane, output, { pending: true })
 											}
 											onOpen={onOpen}
+											stops={agent.can.stop === undefined ? undefined : session}
 											thread={thread}
 											machine={nameOf(thread.machine)}
 											url={(file, ctx) => pictureUrl(byMachine, file, ctx)}
