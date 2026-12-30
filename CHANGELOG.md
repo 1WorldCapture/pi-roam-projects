@@ -3,7 +3,7 @@
 A project is a session whose agent, the orchestrator, gives work to threads: agents of their own that you can read and
 write to.
 
-## Unreleased
+## [0.8.1]
 
 ### Fixed
 
