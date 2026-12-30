@@ -3,7 +3,7 @@
 A project is a session whose agent, the orchestrator, gives work to threads: agents of their own that you can read and
 write to.
 
-## Unreleased
+## [0.9.0]
 
 ### Added
 
@@ -14,17 +14,12 @@ write to.
 
 ### Fixed
 
-- A thread that was never heard of after its start no longer shows as working for ever. After two minutes it says "No news
-  since it started".
-
-## [0.8.1]
-
-### Fixed
-
 - **The orchestrator now hears of everything its threads finish.** When you wrote in a thread, answered its question, or
   GitHub had news of its pull request, the thread did the work and the orchestrator never learned of it. Each finished
   run now reaches it once, with the start of what you or the news said, also after a restart of Pi. This holds for the
   threads you have already, from their next run on; what went unheard before stays so.
+- A thread that was never heard of after its start no longer shows as working for ever. After two minutes it says "No news
+  since it started".
 
 ## [0.8.0]
 
