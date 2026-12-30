@@ -43,6 +43,10 @@ need:
 | Idle | Done or stopped, with nothing for you |
 | Resolved | Put away with **Resolve**; **Reopen** brings it back |
 
+Answer a question right under its thread, or in the thread: both are the same. A long question and many choices are cut
+until you press **Show more**, and of more than two questions of one thread the others show when you ask for them. Only
+people who may answer see it there.
+
 A blue dot means something new since you last opened the thread. Under a thread is what it made: pull requests with
 their state and checks, files, and small pictures. Press a thread to read it and reply in it.
 

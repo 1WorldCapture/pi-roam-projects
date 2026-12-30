@@ -12,6 +12,11 @@ write to.
   run now reaches it once, with the start of what you or the news said, also after a restart of Pi. This holds for the
   threads you have already, from their next run on; what went unheard before stays so.
 
+### Added
+
+- Answer a thread's question right in the list, under **Waiting on you**, without opening the thread. A long question or
+  many choices are cut, with **Show more**.
+
 ## [0.8.0]
 
 ### Changed

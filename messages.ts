@@ -90,6 +90,8 @@ export const messages = projectsPlugin.messages({
 		memory: "Memory",
 		memoryHint: "What agents learn and share. You can edit it.",
 		memoryChanged: "An agent changed the memory while you were editing. Copy your text, reload and try again.",
+		moreQuestions: (count: number) => (count === 1 ? "Show 1 more question" : `Show ${count} more questions`),
+		askFailed: "Couldn’t read this question. Open the thread to answer it.",
 		none: "None yet",
 		less: "Show less",
 		settings: "Settings",

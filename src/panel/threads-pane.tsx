@@ -3,7 +3,7 @@
 // read from its agent thing on the server: showing the list never wakes the session's worker.
 
 import { Button, IconButton, Text } from "@earendil-works/elanor-react";
-import { checkValue, type SessionId } from "@earendil-works/pi-roam/v1";
+import { checkValue, type RequestView, type SessionId } from "@earendil-works/pi-roam/v1";
 import { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { AgentConversation } from "@earendil-works/pi-roam/v1/sessions";
 import {
@@ -38,11 +38,12 @@ import { usePullRefresh } from "../pull-requests/pull-refresh.ts";
 import { useProject } from "../shared/project-hold.ts";
 import styles from "../shared/projects.module.css";
 import { GROUPS, type Group, threadGroups } from "../shared/threads.ts";
-import { useWaiting, type Waiting } from "../shared/waiting.ts";
+import { type Asks, useWaiting, type Waiting } from "../shared/waiting.ts";
 import { Artifacts } from "./artifacts.tsx";
 import { ContextView } from "./context-view.tsx";
 import { CustomView, PickArtifact, RenameView } from "./custom-view.tsx";
 import { Heading } from "./heading.tsx";
+import { useKeepFocus } from "./keep-focus.ts";
 import { pictureUrl, useMachineFiles } from "./machine-files.tsx";
 import { MachinesView } from "./machines-view.tsx";
 import { NoThreads } from "./no-threads.tsx";
@@ -75,6 +76,7 @@ const AGENT_READ = ["subagents", "archivedSubagents"] as const;
 const READ = ["notes", "outputs", "pulls"] as const;
 const NOTHING = { notes: {}, outputs: {}, pulls: {} };
 const NO_QUESTIONS: ReadonlyMap<string, string> = new Map();
+const NO_ASKS: readonly RequestView[] = [];
 const NO_READ = [] as const;
 
 export function ThreadsPaneView({ session, route }: SidePartProps<ThreadsSpot>) {
@@ -146,7 +148,7 @@ function Tabbed({
 	route,
 	agent,
 }: Omit<SidePartProps<ThreadsSpot>, "conversation"> & { readonly agent: SessionAgent<typeof OPEN_READ> }) {
-	const { waiting, failed } = useWaiting();
+	const { waiting, asks, failed } = useWaiting();
 	const open = agent.data.subagents.rows;
 	const needs = open.filter(({ conversation }) => waiting.get(session)?.has(conversation) === true).length;
 	const project = useProject(session, VIEWS);
@@ -197,6 +199,7 @@ function Tabbed({
 					{(threads) => (
 						<ThreadList
 							agent={threads}
+							asks={asks}
 							failed={failed}
 							onOpen={(conversation) => route.go({ kind: "thread", conversation })}
 							session={session}
@@ -240,12 +243,14 @@ function ThreadList({
 	session,
 	agent,
 	waiting,
+	asks,
 	failed,
 	onOpen,
 }: {
 	readonly session: SessionId;
 	readonly agent: Agent;
 	readonly waiting: Waiting;
+	readonly asks: Asks;
 	readonly failed: boolean;
 	readonly onOpen: (conversation: ConversationKey) => void;
 }) {
@@ -269,6 +274,8 @@ function ThreadList({
 		[subagents, archivedSubagents, notes, outputs, pulls, questions, query],
 	);
 	usePullRefresh(held, outputs);
+	const list = useRef<HTMLDivElement>(null);
+	useKeepFocus(list);
 	const side = useSessionSide();
 	const location = useConversationLocation(session, undefined);
 	const own = location.kind === "ready" ? location.chosen?.machine : undefined;
@@ -290,7 +297,7 @@ function ThreadList({
 			<div className={styles.search}>
 				<SearchField autoFocus={false} onChange={setQuery} placeholder={t("searchThreads")} value={query} />
 			</div>
-			<div className={styles.list}>
+			<div className={styles.list} ref={list}>
 				{project.kind === "none" ? <NotProject session={session} /> : null}
 				{project.kind === "failed" ? <ErrorLine text={project.error} /> : null}
 				{failed ? <ErrorLine text={t("needsFailed")} /> : null}
@@ -311,6 +318,7 @@ function ThreadList({
 								? null
 								: threads.map((thread) => (
 										<ThreadRow
+											asks={asks.get(session)?.get(thread.conversation) ?? NO_ASKS}
 											isNew={isNew(thread)}
 											key={thread.conversation}
 											onFile={

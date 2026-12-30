@@ -286,6 +286,74 @@
 	-webkit-line-clamp: 2;
 }
 
+/* What a thread asks, under its name. */
+.asks {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+	min-inline-size: 0;
+	padding-block: 0 var(--semantic-dimension-space-padding-large);
+	padding-inline: calc(
+			var(--semantic-dimension-space-padding-small) +
+			var(--semantic-dimension-size-icon) +
+			var(--semantic-dimension-space-gap-small)
+		)
+		var(--semantic-dimension-space-padding-small);
+}
+
+.ask {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-inline-size: 0;
+}
+
+.askWords {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.askQuestion,
+.askWhy {
+	display: -webkit-box;
+	margin: 0;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 5;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.askWhy {
+	-webkit-line-clamp: 2;
+	color: var(--semantic-color-text-secondary);
+}
+
+/* Pi's own form: its choices are cut, never the buttons under them. */
+.ask [role="radiogroup"] {
+	max-block-size: 9.5rem;
+	overflow: hidden;
+}
+
+/* That there are more is seen before "Show more" is read. */
+.ask[data-cut] [role="radiogroup"] {
+	mask-image: linear-gradient(#000 calc(100% - 2.5rem), transparent);
+}
+
+.ask[data-whole] [role="radiogroup"] {
+	max-block-size: none;
+}
+
+.ask[data-whole] :is(.askQuestion, .askWhy) {
+	-webkit-line-clamp: none;
+}
+
+.askMore {
+	align-self: start;
+}
+
 .empty {
 	padding-inline: var(--semantic-dimension-space-padding-small);
 }
