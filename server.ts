@@ -2,9 +2,11 @@
 // "listed" mark and the Selection the sidebar shows.
 // roam-test: keeps no state
 
-import { arr, bool, defineFacet, type EpochMs, forbidden, invalid, str } from "@earendil-works/pi-roam/v1";
+import { arr, bool, defineFacet, type EpochMs, forbidden, invalid, sessionOf, str } from "@earendil-works/pi-roam/v1";
 import { serveMarks, serveSelections, thingServer } from "@earendil-works/pi-roam/v1/server";
 import {
+	AutomationProjects,
+	Automations,
 	FILES_KEPT,
 	GOAL_MAX,
 	Listed,
@@ -29,6 +31,10 @@ import {
 } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { projectsPlugin } from "./plugin.ts";
+import { automationNow } from "./src/automations/clock.ts";
+import { automationDetails, automationSummaries } from "./src/automations/model.ts";
+import { automationMethods } from "./src/automations/operations.ts";
+import { serveAutomations } from "./src/automations/serve.ts";
 import { newsOf, told } from "./src/pull-requests/news.ts";
 import { readPulls } from "./src/pull-requests/pulls.ts";
 import { serveWatch } from "./src/pull-requests/watch.ts";
@@ -69,6 +75,12 @@ const Places = projectsPlugin.thingValue(ProjectKind, "places", { version: 1, sc
 
 const Views = projectsPlugin.thingValue(ProjectKind, "views", { version: 1, schema: arr(View), empty: [] });
 
+const StoredAutomations = projectsPlugin.thingValue(ProjectKind, "automations", {
+	version: 1,
+	schema: Automations,
+	empty: { routines: [], starts: [] },
+});
+
 const StoredWatch = projectsPlugin.thingValue(ProjectKind, "watch", { version: 1, schema: Watch, empty: {} });
 
 /** How many opened pull requests a project watches, the newest. */
@@ -83,8 +95,9 @@ const PULL_LASTS_MS = 60_000;
 
 export default defineFacet((host) => {
 	serveMarks(host, [Listed]);
-	serveSelections(host, [ProjectSessions, SessionItems, Projects]);
+	serveSelections(host, [ProjectSessions, SessionItems, Projects, AutomationProjects]);
 	serveWatch(host);
+	serveAutomations(host);
 	thingServer(host, ProjectKind, {
 		values: [
 			Goal,
@@ -99,13 +112,15 @@ export default defineFacet((host) => {
 			StoredWatch,
 			Places,
 			Views,
+			StoredAutomations,
 		],
+		accepts: { 1: {} },
 		// A session is one project. Two made in the same moment, or one moved in, are not caught: `firstProject` is for them.
 		making: async ({ workspace }, ctx) => {
 			if ((await projectIn(workspace, ctx)) !== undefined)
 				throw forbidden("projects: this session is a project already", { message: messages.message("makeSecond") });
 		},
-		implement: ({ thing, self }) => {
+		implement: ({ thing, workspace, caller, self }) => {
 			const goal = Goal.at(self, thing);
 			const notes = StoredNotes.at(self, thing);
 			const plans = StoredPlans.at(self, thing);
@@ -118,6 +133,16 @@ export default defineFacet((host) => {
 			const places = Places.at(self, thing);
 			const views = Views.at(self, thing);
 			const watch = StoredWatch.at(self, thing);
+			const automations = StoredAutomations.at(self, thing);
+			const summary = self.derive([automations.value], ([value]) => automationSummaries(value, automationNow()));
+			const details = self.derive([automations.value], ([value]) => automationDetails(value, automationNow()));
+			const automationsApi = automationMethods({
+				project: thing,
+				sessionId: sessionOf(workspace),
+				autos: automations,
+				caller,
+				places: () => places.value.value,
+			});
 			/** Changes one thread's outputs. */
 			const change = (
 				conversation: string,
@@ -131,6 +156,9 @@ export default defineFacet((host) => {
 					return Object.fromEntries([...Object.entries(others), [conversation, next]].slice(-NOTES_KEPT));
 				}, ctx);
 			return {
+				...automationsApi,
+				automations: () => summary,
+				automationDetails: () => details,
 				outputs: () => outputs.value,
 				pulls: () => pulls.value,
 				memory: () => memory.value,

@@ -53,6 +53,9 @@ export function PanelTabs({
 				<Tab name="machines" on={shown === "machines"} onGo={() => onGo({ kind: "machines" })}>
 					{t("machines")}
 				</Tab>
+				<Tab name="automations" on={shown === "automations"} onGo={() => onGo({ kind: "automations" })}>
+					{t("automations")}
+				</Tab>
 				{views.map((view) => (
 					<ViewTab
 						key={view.id}

@@ -3,6 +3,28 @@
 A project is a session whose agent, the orchestrator, gives work to threads: agents of their own that you can read and
 write to.
 
+## [Unreleased]
+
+### Added
+
+- **Automations**: project-owned routines that run in the project's existing session, never in a new one. The
+  **Automations** tab lists them with their schedule, time zone, next three occurrences, target, status, last run and
+  remaining cap. Editors can create, edit, pause or resume, **Run now**, confirm or dismiss agent proposals, and delete
+  with confirmation. Schedules are one-offs, anchored intervals of at least 15 minutes, or five-field cron expressions
+  in an explicit IANA time zone (with hourly, daily and weekly presets). Missed runs are skipped or coalesced to the
+  latest within 24 hours, and the project is limited to one active run and twelve starts per rolling hour.
+- Agents get project-only tools to list automation summaries and propose drafts or changes for an editor to confirm;
+  agents can never enable a routine themselves. Viewers read only a summary projection, while editors review the complete
+  proposed change and confirm the exact proposal by id (a replaced or stale proposal is refused). The orchestrator can dispatch a due run to an idle thread or a new
+  persistent thread, and threads can begin and finish the run assigned to them. Direct thread targets are checked by
+  conversation key, registration, archive state, machine ticks and availability.
+- The project kind moves to version 2 with the automations value; version 1 holders keep reading through additions-only
+  compatibility and existing projects start with no routines.
+- Machine eligibility uses current settings (thread → main → session), not stale worker reports; moving a session
+  (including **Move to project…**) requires an explicit **Rebind and edit** action, clears session-local thread state,
+  and makes moved direct routines choose a new target; agent-created drafts open a full **Review and enable** panel
+  before activation; editing a paused routine clears its old approval until re-enabled.
+
 ## [0.8.0]
 
 ### Changed

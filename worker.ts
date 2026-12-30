@@ -22,6 +22,7 @@ import {
 	str,
 	ThingId,
 	union,
+	until,
 	Workspace,
 	type WorkspaceId,
 	withTicks,
@@ -63,6 +64,7 @@ import {
 } from "./src/agents/places.ts";
 import { NO_WAITING, projectPrompt, type ToolNames, waitsForThread } from "./src/agents/prompt.ts";
 import { BRANCH_PATTERN, makeWorktree, REPO_PATTERN, removeWorktree } from "./src/agents/worktrees.ts";
+import { automationTools } from "./src/automations/tools.ts";
 import { pullsIn } from "./src/pull-requests/pulls-in.ts";
 import { samePin } from "./src/shared/items.ts";
 import { firstProject } from "./src/shared/one-project.ts";
@@ -234,7 +236,7 @@ export default defineFacet((host) => {
 				}, context);
 			return {
 				description:
-					"This session's project: the line each thread shows in the person's list, the project's files and shared memory, and worktrees for threads.",
+					"This session's project: the line each thread shows in the person's list, the project's files and shared memory, worktrees for threads, and project automations.",
 				hooks: [neverWait, onlyPlaces, pullsOpened],
 				tools: [
 					noteTool(project.thing),
@@ -249,6 +251,21 @@ export default defineFacet((host) => {
 							{ conversation: conversationKey(conversation), location: { machine: at.machine, folder } },
 							context,
 						);
+					}),
+					...automationTools({
+						project: project.thing,
+						orchestrates,
+						readSubagents: async (context) => {
+							const value = await until(agent.subagents, (now) => now !== undefined, context);
+							if (Array.isArray(value)) return value;
+							return (
+								(
+									value as {
+										readonly rows?: readonly import("@earendil-works/pi-roam/v1/sessions").SubagentRow[];
+									}
+								)?.rows ?? []
+							);
+						},
 					}),
 				],
 				prompt: [

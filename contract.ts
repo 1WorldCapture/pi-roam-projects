@@ -5,6 +5,7 @@
 // Data only: every facet imports it.
 
 import {
+	admin,
 	arr,
 	bool,
 	type EpochMs,
@@ -15,15 +16,19 @@ import {
 	map,
 	marked,
 	method,
+	nul,
 	obj,
 	oneOf,
 	opt,
+	PersonId,
 	participant,
+	SessionId,
 	type Static,
 	str,
 	ThingId,
 	union,
 	viewer,
+	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { FilePath } from "@earendil-works/pi-roam/v1/files";
@@ -165,8 +170,263 @@ export const Pin = union([
 /** What is pinned (see `Pin`). */
 export type Pin = Static<typeof Pin>;
 
+// Automations: routines that belong to one project and run only in its existing session. Times are UTC epoch milliseconds;
+// schedules are anchored or calendar-like, never completion-relative. Routines keep ten run summaries and never a
+// transcript; tickets and lease details are stripped from history.
+
+export const ROUTINES_MAX = 20;
+export const AUTOMATION_TITLE_MAX = 100;
+export const AUTOMATION_PROMPT_MAX = 4_000;
+export const AUTOMATION_MINUTES_MIN = 15;
+export const AUTOMATION_HISTORY_KEPT = 10;
+export const AUTOMATION_STARTS_KEPT = 200;
+
+/** One routine's id: a UUIDv7 minted once when the routine is created. */
+export const AutomationId = str({ min: 1, max: 64 });
+
+/** Where an automation run goes: the orchestrator (main), or one registered thread by its conversation key. */
+export const AutomationTarget = union([
+	obj({ kind: lit("main") }),
+	obj({ kind: lit("thread"), conversation: ConversationKey }),
+]);
+export type AutomationTarget = Static<typeof AutomationTarget>;
+
+/** When a routine runs. */
+export const AutomationSchedule = union([
+	obj({ kind: lit("once"), at: int({ min: 0 }) }),
+	obj({
+		kind: lit("interval"),
+		anchor: int({ min: 0 }),
+		minutes: int({ min: AUTOMATION_MINUTES_MIN, max: 525_600 }),
+	}),
+	obj({ kind: lit("cron"), expression: str({ min: 1, max: 200 }), timeZone: str({ min: 1, max: 100 }) }),
+]);
+export type AutomationSchedule = Static<typeof AutomationSchedule>;
+
+/** What happens to slots missed during downtime: skip them, or coalesce to the latest within 24 hours. */
+export const AutomationCatchUp = oneOf("skip", "latest");
+export type AutomationCatchUp = Static<typeof AutomationCatchUp>;
+
+/** A run's phase. `unknown` holds the project's slot until an editor verifies and closes it. */
+export const AutomationPhase = oneOf(
+	"claimed",
+	"queued",
+	"running",
+	"completed",
+	"failed",
+	"skipped",
+	"cancelled",
+	"unknown",
+);
+export type AutomationPhase = Static<typeof AutomationPhase>;
+
+/** Why a run was due. */
+export const AutomationTrigger = oneOf("scheduled", "manual");
+export type AutomationTrigger = Static<typeof AutomationTrigger>;
+
+/** The summary of a run kept in a routine's history: no ticket, no lease, no transcript. */
+export const AutomationRunSummary = obj({
+	runId: str({ min: 1, max: 200 }),
+	revision: int({ min: 1 }),
+	dueAt: int({ min: 0 }),
+	trigger: AutomationTrigger,
+	conversation: opt(ConversationKey),
+	phase: AutomationPhase,
+	attempts: int({ min: 0 }),
+	queuedAt: opt(int({ min: 0 })),
+	startedAt: opt(int({ min: 0 })),
+	endedAt: opt(int({ min: 0 })),
+	worker: opt(ConversationKey),
+	reasonCode: opt(str({ max: 100 })),
+});
+export type AutomationRunSummary = Static<typeof AutomationRunSummary>;
+
+/** A run being claimed, delivered, picked up or running (the full record, with lease and single-use ticket). */
+export const AutomationRun = obj({
+	runId: str({ min: 1, max: 200 }),
+	revision: int({ min: 1 }),
+	dueAt: int({ min: 0 }),
+	trigger: AutomationTrigger,
+	conversation: opt(ConversationKey),
+	phase: AutomationPhase,
+	attempts: int({ min: 0 }),
+	leaseId: opt(str({ max: 100 })),
+	leaseUntil: opt(int({ min: 0 })),
+	queuedAt: opt(int({ min: 0 })),
+	ticket: opt(str({ max: 100 })),
+	startedAt: opt(int({ min: 0 })),
+	endedAt: opt(int({ min: 0 })),
+	worker: opt(ConversationKey),
+	reasonCode: opt(str({ max: 100 })),
+});
+export type AutomationRun = Static<typeof AutomationRun>;
+
+/** An agent's proposal for an editor to confirm: a draft is a routine, the rest wait on the routine. */
+export const AutomationProposal = union([
+	obj({
+		id: str({ min: 1, max: 64 }),
+		action: lit("edit"),
+		at: int({ min: 0 }),
+		title: opt(str({ min: 1, max: AUTOMATION_TITLE_MAX })),
+		prompt: opt(str({ min: 1, max: AUTOMATION_PROMPT_MAX })),
+		schedule: opt(AutomationSchedule),
+		target: opt(AutomationTarget),
+		maxRuns: opt(union([int({ min: 1 }), nul()])),
+		catchUp: opt(AutomationCatchUp),
+	}),
+	obj({ id: str({ min: 1, max: 64 }), action: lit("pause"), at: int({ min: 0 }) }),
+	obj({ id: str({ min: 1, max: 64 }), action: lit("run"), at: int({ min: 0 }) }),
+	obj({ id: str({ min: 1, max: 64 }), action: lit("delete"), at: int({ min: 0 }) }),
+]);
+export type AutomationProposal = Static<typeof AutomationProposal>;
+
+/** A routine's runtime state, derived status comes from these fields. */
+export const AutomationRuntime = obj({
+	nextAt: opt(int({ min: 0 })),
+	/** The last scheduled slot processed (claimed or skipped), so a consumed one-off never re-arms after edits. */
+	lastSlot: opt(int({ min: 0 })),
+	runCount: int({ min: 0 }),
+	lastThread: opt(ConversationKey),
+	active: opt(AutomationRun),
+	history: arr(AutomationRunSummary, { max: AUTOMATION_HISTORY_KEPT }),
+	proposal: opt(AutomationProposal),
+});
+export type AutomationRuntime = Static<typeof AutomationRuntime>;
+
+/** One project-owned automation routine. */
+export const AutomationRoutine = obj({
+	id: AutomationId,
+	revision: int({ min: 1 }),
+	title: str({ min: 1, max: AUTOMATION_TITLE_MAX }),
+	prompt: str({ min: 1, max: AUTOMATION_PROMPT_MAX }),
+	enabled: bool(),
+	sessionId: SessionId,
+	parentId: WorkspaceId,
+	approvedBy: opt(PersonId),
+	target: AutomationTarget,
+	maxRuns: opt(int({ min: 1 })),
+	catchUp: AutomationCatchUp,
+	schedule: AutomationSchedule,
+	runtime: AutomationRuntime,
+});
+export type AutomationRoutine = Static<typeof AutomationRoutine>;
+
+/** One admitted start in the project's rolling hour. */
+export const AutomationStart = obj({
+	runId: str({ min: 1, max: 200 }),
+	routineId: AutomationId,
+	at: int({ min: 0 }),
+});
+export type AutomationStart = Static<typeof AutomationStart>;
+
+/** The automations value kept per project: at most twenty routines and the last hour's admitted starts. */
+export const Automations = obj({
+	routines: arr(AutomationRoutine, { max: ROUTINES_MAX }),
+	starts: arr(AutomationStart, { max: AUTOMATION_STARTS_KEPT }),
+});
+export type Automations = Static<typeof Automations>;
+
+/** A routine as readers see it: no prompt, approver, session/parent ids, tickets or leases. */
+export const AutomationSummary = obj({
+	id: AutomationId,
+	revision: int({ min: 1 }),
+	title: str({ min: 1, max: AUTOMATION_TITLE_MAX }),
+	enabled: bool(),
+	schedule: AutomationSchedule,
+	target: AutomationTarget,
+	maxRuns: union([int({ min: 1 }), nul()]),
+	catchUp: AutomationCatchUp,
+	status: str({ max: 40 }),
+	nextAt: union([int({ min: 0 }), nul()]),
+	runCount: int({ min: 0 }),
+	remaining: union([int({ min: 0 }), nul()]),
+	lastThread: union([ConversationKey, nul()]),
+	active: union([AutomationRunSummary, nul()]),
+	history: arr(AutomationRunSummary, { max: AUTOMATION_HISTORY_KEPT }),
+	proposal: union([str({ max: 20 }), nul()]),
+});
+export type AutomationSummary = Static<typeof AutomationSummary>;
+
+/** The safe summary projection served to readers (viewers and agents). */
+export const AutomationSummaries = obj({ routines: arr(AutomationSummary, { max: ROUTINES_MAX }) });
+export type AutomationSummaries = Static<typeof AutomationSummaries>;
+
+/** A routine as an editor sees it for confirmation: includes the definition and full pending proposal, never credentials. */
+export const AutomationDetail = obj({
+	id: AutomationId,
+	revision: int({ min: 1 }),
+	title: str({ min: 1, max: AUTOMATION_TITLE_MAX }),
+	prompt: str({ min: 1, max: AUTOMATION_PROMPT_MAX }),
+	enabled: bool(),
+	sessionId: SessionId,
+	parentId: WorkspaceId,
+	approvedBy: union([PersonId, nul()]),
+	schedule: AutomationSchedule,
+	target: AutomationTarget,
+	maxRuns: union([int({ min: 1 }), nul()]),
+	catchUp: AutomationCatchUp,
+	status: str({ max: 40 }),
+	nextAt: union([int({ min: 0 }), nul()]),
+	runCount: int({ min: 0 }),
+	remaining: union([int({ min: 0 }), nul()]),
+	lastThread: union([ConversationKey, nul()]),
+	active: union([AutomationRunSummary, nul()]),
+	history: arr(AutomationRunSummary, { max: AUTOMATION_HISTORY_KEPT }),
+	proposal: union([AutomationProposal, nul()]),
+});
+export type AutomationDetail = Static<typeof AutomationDetail>;
+
+/** The editor projection: definitions and pending proposals for confirmation, with no tickets or leases. */
+export const AutomationDetails = obj({ routines: arr(AutomationDetail, { max: ROUTINES_MAX }) });
+export type AutomationDetails = Static<typeof AutomationDetails>;
+
+/** The automation methods' results. */
+export const AutomationDispatchAnswer = obj({
+	kind: oneOf("ready", "refused"),
+	runId: opt(str()),
+	routineId: opt(str()),
+	revision: opt(int({ min: 1 })),
+	title: opt(str()),
+	ticket: opt(str()),
+	lastThread: opt(ConversationKey),
+	reason: opt(str()),
+});
+export type AutomationDispatchAnswer = Static<typeof AutomationDispatchAnswer>;
+
+export const AutomationBeginAnswer = obj({
+	kind: oneOf("started", "refused"),
+	runId: opt(str()),
+	routineId: opt(str()),
+	revision: opt(int({ min: 1 })),
+	title: opt(str()),
+	prompt: opt(str()),
+	reason: opt(str()),
+});
+export type AutomationBeginAnswer = Static<typeof AutomationBeginAnswer>;
+
+export const AutomationFinishAnswer = obj({ kind: oneOf("finished", "refused"), reason: opt(str()) });
+export type AutomationFinishAnswer = Static<typeof AutomationFinishAnswer>;
+
+export const AutomationClaimAnswer = union([
+	obj({
+		kind: lit("claimed"),
+		run: AutomationRun,
+		title: str(),
+		target: AutomationTarget,
+	}),
+	obj({ kind: lit("skipped"), reason: str(), runId: opt(str()) }),
+	obj({ kind: lit("refused"), reason: str() }),
+]);
+export type AutomationClaimAnswer = Static<typeof AutomationClaimAnswer>;
+
+export const AutomationAttemptAnswer = obj({
+	kind: oneOf("renewed", "none", "unknown"),
+	run: opt(AutomationRun),
+});
+export type AutomationAttemptAnswer = Static<typeof AutomationAttemptAnswer>;
+
 /** A project: its instructions, its threads' notes, its added files and its pins. */
-export const ProjectKind = projectsPlugin.thing("project", {
+export const ProjectKindV1 = projectsPlugin.thing("project", {
 	version: 1,
 	make: { atLeast: editor },
 	state: {
@@ -287,6 +547,216 @@ export const ProjectKind = projectsPlugin.thing("project", {
 	},
 });
 
+/** The v2 project kind: the v1 kind plus the automations value, their methods and their ticks. */
+export const ProjectKind = ProjectKindV1.evolve(
+	(e) =>
+		e
+			.addMembers({
+				state: {
+					automations: AutomationSummaries,
+					automationDetails: AutomationDetails,
+				},
+				methods: {
+					addAutomation: method(
+						obj({
+							title: str({ min: 1, max: AUTOMATION_TITLE_MAX }),
+							prompt: str({ min: 1, max: AUTOMATION_PROMPT_MAX }),
+							schedule: AutomationSchedule,
+							target: AutomationTarget,
+							maxRuns: opt(union([int({ min: 1 }), nul()])),
+							catchUp: opt(AutomationCatchUp),
+							enabled: opt(bool()),
+						}),
+						obj({ routine: AutomationDetail }),
+					),
+					updateAutomation: method(
+						obj({
+							id: AutomationId,
+							revision: int({ min: 1 }),
+							title: opt(str({ min: 1, max: AUTOMATION_TITLE_MAX })),
+							prompt: opt(str({ min: 1, max: AUTOMATION_PROMPT_MAX })),
+							schedule: opt(AutomationSchedule),
+							target: opt(AutomationTarget),
+							maxRuns: opt(union([int({ min: 1 }), nul()])),
+							catchUp: opt(AutomationCatchUp),
+							rebind: opt(bool()),
+						}),
+						obj({ routine: AutomationDetail }),
+					),
+					setAutomationEnabled: method(
+						obj({ id: AutomationId, revision: int({ min: 1 }), enabled: bool() }),
+						obj({ routine: AutomationDetail }),
+					),
+					removeAutomation: method(obj({ id: AutomationId, revision: int({ min: 1 }) }), nul()),
+					runAutomationNow: method(
+						obj({ id: AutomationId, actionId: opt(str({ min: 1, max: 100 })) }),
+						obj({ runId: str(), routine: AutomationDetail }),
+					),
+					closeAutomationRun: method(
+						obj({
+							id: AutomationId,
+							runId: str({ min: 1, max: 200 }),
+							outcome: oneOf("completed", "failed"),
+						}),
+						obj({ routine: AutomationDetail }),
+					),
+					confirmAutomationProposal: method(
+						obj({ id: AutomationId, revision: int({ min: 1 }), proposalId: str({ min: 1, max: 64 }) }),
+						obj({ removed: bool(), routine: opt(AutomationDetail) }),
+					),
+					dismissAutomationProposal: method(
+						obj({ id: AutomationId, revision: int({ min: 1 }), proposalId: str({ min: 1, max: 64 }) }),
+						obj({ routine: AutomationDetail }),
+					),
+					proposeAutomation: method(
+						obj({
+							action: oneOf("create", "edit", "pause", "run", "delete"),
+							id: opt(AutomationId),
+							title: opt(str({ min: 1, max: AUTOMATION_TITLE_MAX })),
+							prompt: opt(str({ min: 1, max: AUTOMATION_PROMPT_MAX })),
+							schedule: opt(AutomationSchedule),
+							target: opt(AutomationTarget),
+							maxRuns: opt(union([int({ min: 1 }), nul()])),
+							catchUp: opt(AutomationCatchUp),
+						}),
+						obj({ routine: AutomationSummary }),
+					),
+					dispatchAutomation: method(
+						obj({ runId: str({ min: 1, max: 200 }), conversation: ConversationKey }),
+						AutomationDispatchAnswer,
+					),
+					beginAutomation: method(
+						obj({
+							runId: str({ min: 1, max: 200 }),
+							conversation: ConversationKey,
+							ticket: opt(str({ min: 1, max: 100 })),
+						}),
+						AutomationBeginAnswer,
+					),
+					finishAutomation: method(
+						obj({
+							runId: str({ min: 1, max: 200 }),
+							conversation: ConversationKey,
+							outcome: oneOf("completed", "failed"),
+							reasonCode: opt(str({ max: 100 })),
+						}),
+						AutomationFinishAnswer,
+					),
+					claimAutomation: method(
+						obj({
+							routineId: AutomationId,
+							expectedRevision: int({ min: 1 }),
+							expectedNextAt: opt(int({ min: 0 })),
+							trigger: AutomationTrigger,
+							now: int({ min: 0 }),
+							leaseId: str({ min: 1, max: 100 }),
+							leaseUntil: int({ min: 0 }),
+							conversation: opt(ConversationKey),
+							runId: opt(str({ min: 1, max: 200 })),
+							skipReason: opt(str({ max: 100 })),
+						}),
+						AutomationClaimAnswer,
+					),
+					recordAutomationDelivery: method(
+						obj({
+							routineId: AutomationId,
+							runId: str({ min: 1, max: 200 }),
+							leaseId: str({ min: 1, max: 100 }),
+							outcome: oneOf("queued", "failed", "unknown"),
+							now: int({ min: 0 }),
+							reason: opt(str({ max: 100 })),
+						}),
+						obj({ updated: bool() }),
+					),
+					nextAutomationAttempt: method(
+						obj({
+							routineId: AutomationId,
+							runId: str({ min: 1, max: 200 }),
+							now: int({ min: 0 }),
+							leaseId: str({ min: 1, max: 100 }),
+							leaseUntil: int({ min: 0 }),
+							maxAttempts: int({ min: 1, max: 10 }),
+						}),
+						AutomationAttemptAnswer,
+					),
+					markAutomationUnknown: method(
+						obj({
+							routineId: AutomationId,
+							runId: str({ min: 1, max: 200 }),
+							phase: oneOf("queued", "running"),
+							now: int({ min: 0 }),
+							reason: str({ max: 100 }),
+						}),
+						obj({ updated: bool() }),
+					),
+					verifyAutomationClaim: method(
+						obj({
+							routineId: AutomationId,
+							runId: str({ min: 1, max: 200 }),
+							leaseId: str({ min: 1, max: 100 }),
+						}),
+						obj({ ok: bool(), reason: opt(str({ max: 100 })) }),
+					),
+					automationServerState: method(obj({}), Automations),
+				},
+			})
+			.addTick("automationRead", {
+				label: messages.message("tickAutomationRead"),
+				gives: ["automations"],
+			})
+			.addTick("automationEdit", {
+				label: messages.message("tickAutomationEdit"),
+				gives: [
+					"automationRead",
+					"automationDetails",
+					"addAutomation",
+					"updateAutomation",
+					"setAutomationEnabled",
+					"removeAutomation",
+					"runAutomationNow",
+					"closeAutomationRun",
+					"confirmAutomationProposal",
+					"dismissAutomationProposal",
+				],
+			})
+			.addTick("automationPropose", {
+				label: messages.message("tickAutomationPropose"),
+				gives: ["automationRead", "proposeAutomation"],
+			})
+			.addTick("automationWork", {
+				label: messages.message("tickAutomationWork"),
+				gives: ["automationRead", "dispatchAutomation", "beginAutomation", "finishAutomation"],
+			})
+			.addTick("automationServer", {
+				label: messages.message("tickAutomationServer"),
+				gives: [
+					"automationRead",
+					"claimAutomation",
+					"recordAutomationDelivery",
+					"nextAutomationAttempt",
+					"markAutomationUnknown",
+					"verifyAutomationClaim",
+					"automationServerState",
+				],
+			}),
+	{
+		for: {
+			automationRead: "all",
+			automationEdit: "people",
+			automationPropose: "agents",
+			automationWork: "agents",
+			automationServer: "people",
+		},
+		atLeast: {
+			automationRead: viewer,
+			automationEdit: editor,
+			automationPropose: participant,
+			automationWork: participant,
+			automationServer: admin,
+		},
+	},
+);
+
 /** A project's id. */
 export type ProjectId = IdOf<typeof ProjectKind>;
 
@@ -306,6 +776,13 @@ export const Projects = projectsPlugin.selection("projects", {
 	kinds: [ProjectKind],
 	depth: "everything",
 	sort: [{ by: "touchedAt", dir: "desc" }],
+});
+
+/** Every project, in id order: the automations scheduler walks it a page at a time without waking workers. */
+export const AutomationProjects = projectsPlugin.selection("automation-projects", {
+	kinds: [ProjectKind],
+	depth: "everything",
+	sort: [],
 });
 
 /** Everything living in a session, the newest first: the page picks what people open (documents, widgets, boards). */

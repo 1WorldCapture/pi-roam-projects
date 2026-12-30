@@ -40,6 +40,7 @@ import styles from "../shared/projects.module.css";
 import { GROUPS, type Group, threadGroups } from "../shared/threads.ts";
 import { useWaiting, type Waiting } from "../shared/waiting.ts";
 import { Artifacts } from "./artifacts.tsx";
+import { AutomationsView } from "./automations-view.tsx";
 import { ContextView } from "./context-view.tsx";
 import { CustomView, PickArtifact, RenameView } from "./custom-view.tsx";
 import { Heading } from "./heading.tsx";
@@ -52,11 +53,14 @@ import { useIsNew, useSee } from "./seen.ts";
 import { SettingsView } from "./settings-view.tsx";
 import { ThreadRow } from "./thread-row.tsx";
 
-/** The panel's piece of the address: none, `context`, `machines`, `settings`, `view/<id>` or `thread/<conversation>`, checked. */
+/** The panel's piece of the address: none, `context`, `machines`, `automations`, `settings`, `view/<id>` or `thread/<conversation>`, checked. */
 export const threadsRoute: RouteShape<ThreadsSpot> = {
 	parse: ([first, key, ...inner]) => {
 		if (first === undefined) return { value: undefined, inner: [] };
-		if ((first === "context" || first === "machines" || first === "settings") && key === undefined)
+		if (
+			(first === "context" || first === "machines" || first === "automations" || first === "settings") &&
+			key === undefined
+		)
 			return { value: { kind: first }, inner: [] };
 		if (first === "view" && key !== undefined && checkValue(ViewId, key) === undefined)
 			return { value: { kind: "view", view: key }, inner };
@@ -208,6 +212,8 @@ function Tabbed({
 				<ContextView agent={agent} session={session} />
 			) : spot.kind === "machines" ? (
 				<MachinesView session={session} />
+			) : spot.kind === "automations" ? (
+				<AutomationsView session={session} />
 			) : spot.kind === "settings" ? (
 				<SettingsView session={session} />
 			) : view === undefined ? null : (

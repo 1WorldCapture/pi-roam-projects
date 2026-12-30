@@ -8,6 +8,7 @@ session's subagents. This is separate from Pi's own projects, which are folders 
 - [Pull requests](#pull-requests)
 - [Context](#context)
 - [Machines](#machines)
+- [Automations](#automations)
 - [Custom views](#custom-views)
 - [What agents are told](#what-agents-are-told)
 - [Tools for agents](#tools-for-agents)
@@ -107,6 +108,40 @@ to keep running.
 **Run builds and tests in Boxery VMs** tells threads to use [Boxery](https://github.com/modem-dev/boxery) there. They are
 told to, not forced to. Boxery, `git` and `gh` must be set up on that machine.
 
+## Automations
+
+**Automations** is the tab after Machines. A routine belongs to the project and runs only in its existing session; it
+never starts a new session, even when a run fails. Each routine has a title, a prompt, a target (the orchestrator or a
+registered thread), a schedule and an optional maximum number of runs.
+
+Schedules are:
+
+- **Once** at a time.
+- **Interval**, anchored to a start time and at least 15 minutes long, not to when the previous run finished.
+- **Preset** or **Cron**: hourly, daily at 09:00, weekly on Monday at 09:00, or a five-field cron expression in an
+  explicit IANA time zone. A wall time skipped by a daylight-saving change does not run; a repeated wall time runs
+  once, at its first occurrence.
+
+Scheduled slots have 90 seconds of grace. After downtime, a routine either skips overdue slots or runs the latest one
+within 24 hours, then moves on to the next future slot. Overlapping runs, the one-active-run-per-project limit, the
+twelve-starts-per-rolling-hour limit and the routine's cap are recorded as skipped slots, not a backlog. **Run now**
+needs an enabled routine, shares the caps and does not shift the next scheduled slot.
+
+A routine is bound to its session and its current parent workspace. If the session moves (including **Move to
+project…**, which keeps its id), ordinary edits and Resume do not silently rebind it: an editor must use **Rebind and
+edit**, which reapproves it, clears the session-local last thread, and for a direct-thread routine starts with no target
+chosen so a destination must be deliberately selected. Agent-created drafts are enabled only through **Review and
+enable**, which shows the complete definition first. Editing or rebinding a paused routine clears its previous execution
+approval, so it also needs **Review and enable**; an unchanged paused routine keeps ordinary Resume.
+
+Each routine keeps the last ten run summaries (no transcripts, tickets or leases). A run is claimed, queued, running,
+completed or failed; an unresolved delivery, ten minutes queued without pickup or an hour running without completion
+becomes **Needs checking** and holds the project's slot until an editor closes it. Pausing cancels pending work but
+lets an already running run finish. Readers see only a safe summary projection (no prompts, approvers, tickets or leases); editors with send rights read
+the definitions and pending proposals, and can change routines and approve execution. Each agent proposal has an id:
+confirmation applies only the exact proposal reviewed and fails if it was replaced or the routine changed meanwhile.
+Agents may propose a disabled draft or a change for an editor to confirm, never enable one themselves.
+
 ## Custom views
 
 **+** after the panel's tabs adds one. It shows a single artifact, whole and live. **Pin artifact** picks one of the
@@ -133,10 +168,17 @@ They exist only in a project's session, in the namespace `benv__projects__projec
 | `edit_memory({ old, new })` | Corrects the shared memory |
 | `make_worktree({ repo, branch })` | Gives a thread a branch and folder of its own |
 | `remove_worktree({ folder })` | Removes that folder; the branch stays |
+| `automation_list({})` | Lists automation summaries: schedule, target, status, next slot and recent runs |
+| `automation_propose({ action, ... })` | Main conversation only: proposes a disabled draft or an edit, pause, run or delete for an editor to confirm |
+| `automation_dispatch({ runId })` | Main conversation only: validates a due run and returns routing context, a preferred idle thread and a single-use ticket |
+| `automation_begin({ runId, ticket? })` | Starts the run assigned to this thread and returns the approved prompt |
+| `automation_finish({ runId, outcome, reasonCode? })` | Records the run's outcome and remembers the thread |
 
 ## Known limits
 
-- Threads share their session's worker and budget.
+- Threads share their session's worker and budget; automation frequency caps are not cost ceilings.
+- Direct thread automation runs don't report to the orchestrator when they finish; the panel shows their status, and
+  actionable changes are left for the orchestrator to raise.
 - An artifact shows when it was created: Pi doesn't say when one was last edited.
 - A thread's card shows only what the thread said: its steps once it gave some, else its line.
 - The threads' lines take the place of Pi's own cards of the subagent tools and of scripts, in projects only. Pi has no
