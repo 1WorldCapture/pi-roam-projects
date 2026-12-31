@@ -14,7 +14,7 @@ import {
 	testServer,
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
-import { fauxAssistantMessage, fauxText, type Message } from "@earendil-works/pi-roam/v1/worker";
+import { fauxAssistantMessage, fauxText, fauxToolCall, type Message } from "@earendil-works/pi-roam/v1/worker";
 import { type ProjectFile, type ProjectId, ProjectKind } from "../contract.ts";
 import { pluginCopy } from "./plugin-copy.ts";
 
@@ -69,7 +69,7 @@ function answering(into: (asked: Asked) => void) {
 		const sections = messages.flatMap((message) => (message.role === "system" ? [message.sections?.project] : []));
 		const section = sections.findLast((text) => text !== undefined && text !== null) ?? "";
 		const told = messages.flatMap((message) => {
-			const text = message.role === "user" ? JSON.stringify(message.content) : "";
+			const text = message.role === "assistant" || message.role === "system" ? "" : JSON.stringify(message.content);
 			return text.includes("The project changed since") ? [text] : [];
 		});
 		into({ section, told });
@@ -110,6 +110,39 @@ it("tells what changed while an agent rested once, in one message, and nothing w
 	assert.match(back.told[1]!, /Titles are red/);
 });
 
+it("tells ahead of what the agent is to answer: a person's words, or a tool's result", async () => {
+	await ask();
+	await remembers("- Titles are green");
+	let last: readonly Message[] = [];
+	const seen = ({ messages }: { readonly messages: readonly Message[] }) => {
+		last = messages.slice(-2);
+		return fauxAssistantMessage([fauxText("Fine.")]);
+	};
+	h.respond([seen]);
+	await h.ask("How long is a clip?", context);
+	assert.deepEqual(
+		last.map((message) => [message.role, /Titles are green/.test(JSON.stringify(message.content))]),
+		[
+			["user", true],
+			["user", false],
+		],
+	);
+	assert.match(JSON.stringify(last[1]!.content), /How long is a clip\?/);
+
+	h.respond([
+		async () => {
+			await remembers("- Titles are blue");
+			return fauxAssistantMessage([fauxToolCall("codemode", { code: "return 41 + 1;" })], { stopReason: "toolUse" });
+		},
+		seen,
+	]);
+	await h.ask("What is it?", context);
+	const [call, result] = last;
+	assert.ok(call?.role === "assistant" && result?.role === "toolResult");
+	const text = result.content.map((part) => (part.type === "text" ? part.text : "")).join("\n");
+	assert.match(text, /^The project changed[\s\S]*Titles are blue[\s\S]*own result:\n[\s\S]*42$/);
+});
+
 it("names the machine of each file and pinned file, so that one path on two machines is two", async () => {
 	const [mine, theirs] = await asOwner(async (ctx) => {
 		const { machines } = await ctx.get(Machines, { workspace: h.workspace });
@@ -146,6 +179,15 @@ it("writes the section anew after a compaction, without the older changes that w
 	await ask("A long story. ".repeat(1_000));
 	await remembers("- Titles are green\n- Clips last ten seconds");
 	assert.equal((await ask()).told.length, 1);
+	// And one inside a tool's result.
+	h.respond([
+		async () => {
+			await remembers("- Titles are yellow\n- Clips last ten seconds");
+			return fauxAssistantMessage([fauxToolCall("codemode", { code: "return 41 + 1;" })], { stopReason: "toolUse" });
+		},
+		fauxAssistantMessage([fauxText("Fine.")]),
+	]);
+	await h.ask("What is it?", context);
 	await remembers("- Titles are blue\n- Clips last ten seconds");
 	h.respond([fauxAssistantMessage([fauxText("They made a film.")])]);
 	const conversation = await main();
@@ -153,10 +195,12 @@ it("writes the section anew after a compaction, without the older changes that w
 	await conversation.waitForIdle(context);
 	const kept = await conversation.context(context);
 	assert.ok(kept.head !== undefined, `compacted by ${task}`);
-	assert.match(JSON.stringify(kept.messages), /Titles are green/, "the change was kept");
+	assert.match(JSON.stringify(kept.messages), /Titles are green[\s\S]*Titles are yellow/, "the news was kept");
 	const after = await ask();
 	assert.match(after.section, /- Titles are blue\n- Clips last ten seconds/);
 	assert.deepEqual(after.told, []);
+	const left = JSON.stringify((await conversation.context(context)).messages);
+	assert.match(left, /What is it\?[\s\S]*42/, "the words and the result themselves stay");
 	await remembers("- Titles are blue");
 	const next = await ask();
 	assert.equal(next.section, after.section);

@@ -31,24 +31,18 @@ it("says nothing when nothing the agent is told of changed", () => {
 	assert.equal(told({ vm: true, own: "location: there" }, "orchestrator"), undefined, "it builds nothing");
 });
 
-it("gives only the memory's lines that came and went, and all of it where that is shorter", () => {
+it("gives only the memory's lines that came and went, each that went saying so", () => {
+	const gone = "Taken out of the shared memory:\n- NO LONGER TRUE: Titles are red";
 	assert.equal(told({ memory: `${BEFORE.memory}\n- Clips are MP4` }), "New in the shared memory:\n- Clips are MP4");
 	assert.equal(
 		told({ memory: ["- Titles are blue", ...LINES].join("\n") }),
-		"No longer in the shared memory, so don't rely on it any more:\n- Titles are red\nNew in the shared memory:\n- Titles are blue",
+		`${gone}\nNew in the shared memory:\n- Titles are blue`,
 	);
-	assert.equal(
-		told({ memory: LINES.join("\n") }),
-		"No longer in the shared memory, so don't rely on it any more:\n- Titles are red",
-	);
-	assert.match(told({ memory: "- All is new" })!, /^The shared memory, whole, [^\n]*:\n- All is new$/);
-	assert.match(told({ memory: [...LINES, "- Titles are red"].join("\n") })!, /whole[\s\S]*Titles are red$/, "moved");
-	assert.match(told({ memory: "" })!, /is empty now/);
-	const twice = {
-		...BEFORE,
-		memory: "- One\n- One\n- Two and some more words to say than what is gone here and there",
-	};
-	assert.equal(changesText("thread", twice, twice), undefined);
+	assert.equal(told({ memory: LINES.join("\n") }), gone);
+	assert.equal(told({ memory: "" })!.match(/NO LONGER TRUE/g)?.length, LINES.length + 1);
+	assert.match(told({ memory: [...LINES, "- Titles are red"].join("\n") })!, /new order:[\s\S]*Titles are red$/);
+	const twice = { ...BEFORE, memory: "- One\n- One" };
+	assert.equal(told({ memory: "- One" }, "thread", twice), "Taken out of the shared memory:\n- NO LONGER TRUE: One");
 });
 
 it("gives changed instructions whole", () => {

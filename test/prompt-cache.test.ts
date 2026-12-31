@@ -36,7 +36,7 @@ const later = (messages: readonly Message[]) =>
 		.map((message) =>
 			message.role === "system"
 				? renderSystemMessageUpdate(message)
-				: message.role === "user"
+				: message.role !== "assistant"
 					? JSON.stringify(message.content)
 					: "",
 		)
@@ -109,7 +109,10 @@ it("keeps what every provider has cached while the project changes, and tells ea
 
 	const told = later(clips.at(-1)!);
 	assert.match(told, /New in the shared memory:\\n- Export clips as MP4/);
-	assert.match(told, /don't rely on it any more:\\n- Titles are red\\nNew in the shared memory:\\n- Titles are blue/);
+	assert.match(
+		told,
+		/Taken out of the shared memory:\\n- NO LONGER TRUE: Titles are red\\nNew in the shared memory:\\n- Titles are blue/,
+	);
 	assert.match(told, /Added to the project's files:\\n- \/films\/brief\.md \(on This device\)/);
 	assert.doesNotMatch(told, /Open threads now/, "only the orchestrator starts threads");
 	assert.equal(told.split("Clips last ten seconds").length, 1, "only what changed");

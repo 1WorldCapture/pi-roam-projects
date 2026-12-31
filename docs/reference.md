@@ -138,9 +138,9 @@ refused. Reports of runs it didn't start say who or what did. Threads are told t
 
 Every agent starts with the project as it stands: your instructions, the whole shared memory, pins and files, each file
 with the name of its machine, and, for the orchestrator, the machines with how many open threads each has. That text then stays as it is, because a provider's
-prompt cache holds only what comes before the first change. When something changes, each agent gets a message with just
-that, right before its next request. Several changes while it rests make one message, and nobody is woken for it. The
-conversation doesn't show these messages. After a compaction or a handoff an agent starts with the whole project again.
+prompt cache holds only what comes before the first change. When something changes, each agent is told just that
+with its next request, ahead of the message or the tool's result it is about to answer. Several changes while it rests
+are told at once, and nobody is woken for them. The conversation doesn't show this. After a compaction or a handoff an agent starts with the whole project again.
 
 The exact words are in [`src/agents/prompt.ts`](../src/agents/prompt.ts) and
 [`src/agents/changes.ts`](../src/agents/changes.ts).

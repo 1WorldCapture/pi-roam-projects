@@ -3,15 +3,17 @@
 // A provider keeps a conversation in its prompt cache only up to the first byte that differs from the request before.
 // For most models Pi puts the whole system prompt first (pi-ai's `collapseSystemMessages`), so a section that changes
 // makes the provider read everything after it again, in every conversation of the project. So the project's section stays,
-// byte for byte, as an agent first got it, and a change is added at the end of its conversation, as a message with only
-// what is new. That is also cheaper where Pi can send a changed section in place (Anthropic's newest models): it would
+// byte for byte, as an agent first got it, and what changed is told at the end of its conversation, with only what is new.
+// That is also cheaper where Pi can send a changed section in place (Anthropic's newest models): it would
 // send all of it again.
 //
 // The section is written anew where the conversation starts anew: at its first request, and after a compaction or a
-// handoff, when the provider has to read it all again anyway. It then has everything, and the messages about changes that
-// a compaction kept are taken out, as they are older than what now stands above them.
+// handoff, when the provider has to read it all again anyway. It then has everything, and the news that a compaction kept
+// is taken out, as it is older than what now stands above it.
 //
-// An agent is told right before its next request, never woken for it: many changes while it rests make one message.
+// An agent is told right before its next request, never woken for it: many changes while it rests are told at once. The
+// news stands ahead of the newest entry, which no request had yet: a person's words, or a tool's result. A small model
+// answers what it reads last, so news after a question took the question's place.
 
 import { createHash } from "node:crypto";
 import { type Context, reportError } from "@earendil-works/pi-roam/v1";
@@ -20,13 +22,13 @@ import {
 	type ContextView,
 	type ConversationId,
 	defineDoc,
-	type EntryId,
+	type Message,
 	SystemEntry,
 } from "@earendil-works/pi-roam/v1/worker";
 import { type OpenHarness, shownText } from "@earendil-works/pi-roam/v1/worker/harness";
 import { ChangesEntry } from "../../contract.ts";
 import { projectsPlugin } from "../../plugin.ts";
-import { changesText } from "./changes.ts";
+import { changesText, HEAD } from "./changes.ts";
 import type { ProjectContext, Role } from "./prompt.ts";
 
 /** The section's key in the system prompt. */
@@ -42,7 +44,7 @@ type Told = {
 	fixed: string;
 	/** How the project stood when it was last told. */
 	project: ToldProject;
-	/** The last message about changes since the section, which a branch from an earlier place doesn't have. */
+	/** The last news since the section, which a branch from an earlier place doesn't have. */
 	last?: number;
 };
 
@@ -87,24 +89,32 @@ export async function toldSection(
 		const fixed = hash(write(NOTHING));
 		if (has !== undefined && told !== undefined && told.fixed === fixed && holds(told, has, view)) {
 			const text = changesText(role, contextOf(told.project), project);
-			if (text !== undefined)
+			// The run answers this one: a user's message or a tool's result.
+			const at = view.contributions.findLastIndex((messages) => messages.some(({ role }) => role !== "system"));
+			const newest = view.entries[at];
+			if (text !== undefined && newest !== undefined) {
+				const messages = withNews(view.contributions[at]!, text);
 				await harness.durable.commit(async (tx) => {
-					const { content } = inputDraft(PROJECTS, text, []);
 					const { id } = await tx.appendEntry(ChangesEntry, conversationId, {
-						data: {},
-						model: [{ role: "user", content, timestamp: Date.now() }],
+						data: { before: newest.id },
+						edits: [{ target: newest.id, action: "replace", messages }],
 					});
 					(await tx.doc(ToldDoc, conversationId)).told = { ...told, project: kept(project), last: id };
 				}, context);
+			}
 			return has;
 		}
 		const section = write(project);
-		const old = changesIn(view);
+		const old = newsIn(view);
 		await harness.durable.commit(async (tx) => {
 			if (old.length > 0)
 				await tx.appendEntry(ChangesEntry, conversationId, {
 					data: {},
-					edits: old.map((target) => ({ target, action: "omit" })),
+					edits: old.map(({ before, messages }) => ({
+						target: before,
+						action: "replace",
+						messages: withoutNews(messages),
+					})),
 				});
 			(await tx.doc(ToldDoc, conversationId)).told = { section: hash(section), fixed, project: kept(project) };
 		}, context);
@@ -117,19 +127,55 @@ export async function toldSection(
 	}
 }
 
-/** Whether the agent still has all it was told: the section `has`, and every message since. */
+/** Whether the agent still has all it was told: the section `has`, and all news since. */
 function holds(told: Told, has: string, view: ContextView): boolean {
 	const { head, entries } = view;
 	// Pi writes the whole prompt again at the first request after a compaction or a handoff.
 	if (head !== undefined && !entries.some((entry) => entry.id > head.id && SystemEntry.is(entry))) return false;
-	return told.section === hash(has) && changesIn(view).at(-1) === told.last;
+	return told.section === hash(has) && newsIn(view).at(-1)?.id === told.last;
 }
 
-/** The messages about changes the model still sees. */
-function changesIn({ entries, contributions }: ContextView): EntryId[] {
-	return entries.flatMap((entry, index) =>
-		ChangesEntry.is(entry) && (contributions[index]?.length ?? 0) > 0 ? [entry.id] : [],
+/** The news the model still reads, each with the entry it stands ahead of and that one's messages as they are now. */
+function newsIn({ entries, contributions }: ContextView) {
+	const at = new Map(entries.map(({ id }, index) => [id as number, index]));
+	return entries.flatMap((entry) => {
+		if (!ChangesEntry.is(entry)) return [];
+		const index = at.get(entry.data?.before ?? -1);
+		const messages = index === undefined ? [] : contributions[index]!;
+		return messages.some(isNews) ? [{ id: entry.id, before: entries[index!]!.id, messages }] : [];
+	});
+}
+
+/** `messages` with news ahead: as a message of its own, but inside a tool's result, which must follow its call. */
+function withNews(messages: readonly Message[], text: string): Message[] {
+	const [first, ...rest] = messages;
+	if (first?.role === "toolResult") {
+		const news = { type: "text", text: `${text}\n\n${RESULT}` } as const;
+		return [{ ...first, content: [news, ...first.content] }, ...rest];
+	}
+	const { content } = inputDraft(PROJECTS, text, []);
+	return [{ role: "user", content, timestamp: Date.now() }, ...messages];
+}
+
+/** What parts the news from the result after it. */
+const RESULT = "That was from Projects. The tool's own result:";
+
+const isNewsPart = (part: { readonly type: string; readonly text?: string }) => part.text?.startsWith(HEAD) === true;
+
+function isNews(message: Message): boolean {
+	return (
+		(message.role === "user" || message.role === "toolResult") &&
+		typeof message.content !== "string" &&
+		message.content.slice(0, 2).some(isNewsPart)
 	);
+}
+
+function withoutNews(messages: readonly Message[]): Message[] {
+	return messages.flatMap((message) => {
+		if (!isNews(message)) return [message];
+		if (message.role !== "toolResult") return [];
+		return [{ ...message, content: message.content.filter((part) => !isNewsPart(part)) }];
+	});
 }
 
 const NOTHING: ProjectContext = {

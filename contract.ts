@@ -322,7 +322,8 @@ export const SessionItems = projectsPlugin.selection("session-items", {
 export const HeardEntry = projectsPlugin.entry<{ readonly thread: string }>("heard");
 
 /**
- * What changed in the project, written into an agent's conversation right before its next request (`src/agents/told.ts`).
- * The page shows nothing for it: people see the project itself in the panel.
+ * Has the model read what changed in the project ahead of entry `before`, the newest one it hasn't answered yet
+ * (`src/agents/told.ts`); none where it takes such news out again. The page shows nothing for it: people see the project
+ * itself in the panel.
  */
-export const ChangesEntry = projectsPlugin.entry<Record<string, never>>("changes");
+export const ChangesEntry = projectsPlugin.entry<{ readonly before?: number }>("changes");

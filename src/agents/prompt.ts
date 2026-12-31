@@ -1,6 +1,6 @@
 // What the agents of a project's session are told: the orchestrator how to run threads, a thread how to report. Plain
 // text, no state: the worker says who asks and how the project stands. A change of the project is never told by changing
-// this text, but in a message of its own (`changes.ts`, `told.ts`).
+// this text, but in the conversation (`changes.ts`, `told.ts`).
 
 import { openThreads } from "./places.ts";
 
@@ -61,7 +61,7 @@ export function projectPrompt(role: Role, context: ProjectContext, names: ToolNa
 	const { instructions, memory, vm, pins, files } = context;
 	lines.push(
 		"",
-		'Below is the project as it stood when this was written. What changes later reaches you as a message from "Projects": where the two differ, the later message holds.',
+		'Below is the project as it stood when this was written. What changes later reaches you as news from "Projects", ahead of a message to you or the result of a tool: where the two differ, the news holds.',
 	);
 	if (instructions.trim() !== "")
 		lines.push("", "The project's instructions, as a person wrote them:", instructions.trim());

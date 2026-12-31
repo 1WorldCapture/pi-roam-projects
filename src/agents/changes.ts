@@ -1,14 +1,14 @@
-// What changed in a project since one of its agents was last told, as the message that tells it. Plain text, no state:
+// What changed in a project since one of its agents was last told, as the text that tells it. Plain text, no state:
 // `told.ts` knows what each agent was told.
 
 import { openThreads } from "./places.ts";
 import { FILES_LISTED, type Item, items, PINNED, type ProjectContext, placesWords, type Role, VM } from "./prompt.ts";
 
-/** What stands above the changes: the message comes between an agent's own work, or right after a person's words. */
-const HEAD =
-	"The project changed since you were last told. This is for you to know and asks for no answer: go on with what you were doing.";
+/** What stands above the changes, and tells such a text from every other. */
+export const HEAD =
+	"The project changed since you were last told. This is only for you to know and asks for no answer.";
 
-/** The message that brings an agent from `before` to `now`; none when nothing it is told of changed. */
+/** The text that brings an agent from `before` to `now`; none when nothing it is told of changed. */
 export function changesText(role: Role, before: ProjectContext, now: ProjectContext): string | undefined {
 	const parts = [
 		instructionsChange(before.instructions.trim(), now.instructions.trim()),
@@ -26,20 +26,21 @@ function instructionsChange(before: string, now: string): string | undefined {
 	return `A person changed the project's instructions. They now read:\n${now}`;
 }
 
-/** The lines that came and went, an edited one as both; the whole memory where that is no longer. */
+/**
+ * The lines that came and went, an edited one as both. Each that went says so itself: small models read a list of them, or
+ * the memory without them, as what still holds.
+ */
 function memoryChange(before: string, now: string): string | undefined {
 	const [old, current] = [linesOf(before), linesOf(now)];
 	if (old.join("\n") === current.join("\n")) return undefined;
-	if (current.length === 0) return "The shared memory is empty now: what it said no longer holds.";
-	const whole = `The shared memory, whole, as it is now; what it no longer says no longer holds:\n${current.join("\n")}`;
-	const gone = without(old, current);
+	const gone = without(old, current).map((line) => `- NO LONGER TRUE: ${line.replace(/^\s*- /, "")}`);
 	const added = without(current, old);
 	const parts = [
-		...(gone.length === 0 ? [] : ["No longer in the shared memory, so don't rely on it any more:", ...gone]),
+		...(gone.length === 0 ? [] : ["Taken out of the shared memory:", ...gone]),
 		...(added.length === 0 ? [] : ["New in the shared memory:", ...added]),
-	].join("\n");
+	];
 	// The same lines in another order: what one says may hang on those above it.
-	return parts === "" || parts.length >= whole.length ? whole : parts;
+	return parts.length > 0 ? parts.join("\n") : `The shared memory, in its new order:\n${current.join("\n")}`;
 }
 
 /** Only how busy the machines are, unless it is other machines. */
