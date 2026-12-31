@@ -375,7 +375,7 @@ it("runs a project from its first message to a resolved thread", async () => {
 		{ principal: page.as },
 	);
 	await browser.settled('[data-projects-view="gone"]');
-	await browser.wait(`${tabs} === 'Film studio,Film studio'`);
+	await browser.wait(`${tabs} === 'Custom view,Custom view'`);
 	await shot("6h-artifact-gone");
 	await browser.click('[data-projects-tab="threads"]');
 	await browser.settled("[data-projects-thread]");

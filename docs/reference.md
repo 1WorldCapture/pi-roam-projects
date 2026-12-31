@@ -74,7 +74,8 @@ shows the card. A line above the composer names the threads that work now.
 
 A thread that changes code makes a branch and a worktree under `~/.pi-projects` on its machine. If the repository isn't
 there yet, it is cloned first. The worktree is removed when the work is merged or dropped, and never while it holds
-uncommitted changes.
+uncommitted changes or ignored files, such as `.env`, that an install or a build wouldn't make again. Agents without Bash
+make and remove none.
 
 ## Pull requests
 
@@ -148,6 +149,10 @@ told to, not forced to. Boxery, `git` and `gh` must be set up on that machine.
 **+** after the panel's tabs adds one. It shows a single artifact, whole and live. **Pin artifact** picks one of the
 project's, **Ask Pi** starts a request for a new one in the composer. The view's ⋯ renames it, changes its artifact or
 removes the view, which never deletes the artifact. Everyone in the project sees the same views, twelve at most.
+
+A widget runs in your name, so it runs once you opened it: on its card, and in a view you haven't opened yet or that was
+changed since, it is a picture. Press the view's tab or **Open**. An artifact of another plugin's kind waits for that press
+after each load of the page.
 
 ## What agents are told
 

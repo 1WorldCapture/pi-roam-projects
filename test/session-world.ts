@@ -124,6 +124,12 @@ ${body}`,
 				const here = await ctx.get(Workspace, { workspace });
 				return (await here.makeThing!({ kind: ProjectKind.name, name: "Films", input: {} }, ctx)).thing;
 			}),
+		/** The session's project. */
+		project: async (ctx: Ctx<PiRoamPrincipal>) => {
+			const list = await ctx.get(ThingsList, { workspace, kind: ProjectKind.name, from: "" });
+			const { rows } = await until(list.list, (now) => now.rows.length > 0, within("the project", ctx));
+			return ctx.get(ProjectKind.contract, { workspace, thing: idOf(ProjectKind, rows[0]!)! });
+		},
 		removeThing: (thing: ThingId) =>
 			as(async (ctx) => {
 				await (await ctx.get(Workspace, { workspace })).removeThing!({ thing }, ctx);

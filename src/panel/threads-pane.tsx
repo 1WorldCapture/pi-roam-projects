@@ -49,6 +49,7 @@ import { pictureUrl, useMachineFiles } from "./machine-files.tsx";
 import { MachinesView } from "./machines-view.tsx";
 import { NoThreads } from "./no-threads.tsx";
 import { NotProject } from "./not-project.tsx";
+import { usePressed } from "./opened.ts";
 import { type PanelSpot, PanelTabs } from "./panel-tabs.tsx";
 import { useIsNew, useSee } from "./seen.ts";
 import { SettingsView } from "./settings-view.tsx";
@@ -158,6 +159,7 @@ function Tabbed({
 	const views = held?.data.views ?? NO_VIEWS;
 	const action = useAction(held);
 	const sheet = useSheet();
+	const { press } = usePressed(session);
 	const asked = route.value;
 	const view = asked?.kind === "view" ? views.find(({ id }) => id === asked.view) : undefined;
 	// A view that was removed (an old address, another person) shows the threads.
@@ -189,7 +191,11 @@ function Tabbed({
 				}
 				needs={needs}
 				onAdd={edit === undefined ? undefined : () => void add()}
-				onGo={(to) => route.replace(to)}
+				onGo={(to) => {
+					const shows = to?.kind === "view" ? views.find(({ id }) => id === to.view)?.artifact : undefined;
+					if (shows !== undefined) press(shows.thing);
+					route.replace(to);
+				}}
 				session={session}
 				spot={spot}
 				views={views}
@@ -222,6 +228,7 @@ function Tabbed({
 					chosen={change.view.artifact?.thing}
 					onClose={sheet.close}
 					onPick={(artifact) => {
+						press(artifact.thing);
 						void action.overlap((ctx) => change.edit.setView({ view: change.view.id, artifact }, ctx));
 						sheet.close();
 					}}

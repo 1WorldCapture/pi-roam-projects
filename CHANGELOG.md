@@ -28,11 +28,19 @@ write to.
   report. The report has only the thread's words, and the orchestrator is told never to take those for yours.
 - Agents can no longer delete or move the project they work in. Its instructions and memory went with it, for good.
 - Pull requests are read a few at a time, however many a project has and however many people look.
+- A custom view of an artifact that is gone, or that you can't see, is called "Custom view" unless someone named the tab.
+- **A widget runs for you only once you opened it.** Its card shows it as a picture, now without the version bar. A custom
+  view shows a widget the same way until you press its tab or **Open**, also when it was changed since you last had it
+  open. A widget that draws only what it saved may look empty in its picture. Artifacts of other plugins' kinds show their
+  icon on the card and open with a press.
 
 ### Fixed
 
 - New pull requests are followed in a project that opened two hundred before. The oldest now make room, and merged and closed
   ones no longer count. One that can't be read for about two hours is followed no more.
+- Removing a thread's worktree is refused while it holds ignored files, such as `.env`, that an install or a build wouldn't
+  make again, and for any folder but a worktree this plugin made, whichever way its path is written.
+- Agents whose Bash is switched off can't make or remove worktrees either.
 - **The orchestrator now hears of everything its threads finish.** When you wrote in a thread, answered its question, or
   GitHub had news of its pull request, the thread did the work and the orchestrator never learned of it. Each finished
   run now reaches it once, with the start of what you or the news said, also after a restart of Pi. This holds for the
