@@ -190,8 +190,21 @@ it("cuts a long question and many choices, and reaches all of them by keyboard",
 		"the buttons are never cut",
 	);
 	await shot("3-long-question");
+	// An answer waits until all of it was shown; a double press or Enter sends none either.
+	const submit = `${row} [type="submit"]`;
+	await browser.click(`${row} [data-coding-answer="${PLACES[0]}"]`);
+	await browser.wait(`!document.querySelector('${submit}').disabled`);
+	await browser.evaluate(`(() => { const e = document.querySelector('${submit}'); e.click(); e.click(); })()`);
+	await browser.wait(
+		`document.querySelector('${row} [role="status"]')?.textContent.startsWith("There is more to read")`,
+	);
+	assert.equal(await browser.evaluate("document.activeElement.hasAttribute('data-projects-ask-more')"), true);
+	await shot("3b-more-to-read");
+	await pause(300);
+	assert.equal((await world.asked(2)).length, 2, "both still ask");
 	await browser.click(`${row} [data-projects-ask-more]`);
 	await browser.wait(`document.querySelector('${row} [data-projects-ask]').offsetHeight > ${cut + 40}`);
+	assert.equal(await browser.evaluate(`document.querySelector('${row} [role="status"]') === null`), true);
 	await shot("4-long-question-whole");
 	await browser.click(`${row} [data-projects-ask-more]`);
 	await browser.wait(`document.querySelector('${row} [data-projects-ask]').offsetHeight === ${cut}`);
@@ -224,6 +237,28 @@ const key = async (name: "ArrowDown" | "Enter") => {
 	await page!.browser.call("Input.dispatchKeyEvent", { type: "keyUp", ...event });
 	await pause(60);
 };
+
+it("lets a long question be declined at once, and answered once it was shown", async () => {
+	const { browser } = await asking({
+		"Export review comments": { asks: ask(LONG), after: ["DECLINED."] },
+		"Check narrow terminals": { asks: ask(LONG), after: ["ANSWERED."] },
+	});
+	const row = await inRow("Check narrow terminals");
+	await browser.settled(`${row} [data-projects-ask-more]`);
+	await browser.type(`${row} textarea`, "Beside each line");
+	await browser.click(`${row} [type="submit"]`);
+	await browser.wait(`document.querySelector('${row} [role="status"]') !== null`);
+	await browser.click(`${row} [data-projects-ask-more]`);
+	// Shown once is enough, also when it is cut again.
+	await browser.click(`${row} [data-projects-ask-more]`);
+	await browser.click(`${row} [type="submit"]`);
+	await browser.wait(`${ROW("Check narrow terminals")} === undefined`);
+	const other = await inRow("Export review comments");
+	await browser.evaluate(
+		`[...document.querySelectorAll('${other} form button')].find((e) => e.type === "button").click()`,
+	);
+	await browser.wait(`${ROW("Export review comments")} === undefined`);
+});
 
 it("takes written answers, several questions at once, a decline and one taken back", async () => {
 	const { world, browser } = await asking(

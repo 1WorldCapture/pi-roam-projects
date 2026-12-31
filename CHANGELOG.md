@@ -8,7 +8,7 @@ write to.
 ### Added
 
 - Answer a thread's question right in the list, under **Waiting on you**, without opening the thread. A long question or
-  many choices are cut, with **Show more**.
+  many choices are cut, with **Show more**, and an answer goes only once all of it was shown.
 - A thread at work that did nothing for ten minutes says so: "Working, quiet for 38 min". **Stop** beside it ends the run,
   as in the thread. The line above the composer and a thread's card say it too.
 

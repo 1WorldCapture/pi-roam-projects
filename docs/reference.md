@@ -50,8 +50,8 @@ A thread that said nothing at all since you first saw it says "No news since it 
 Idle: its start may have failed, or its news got lost. Open it to see.
 
 Answer a question right under its thread, or in the thread: both are the same. A long question and many choices are cut
-until you press **Show more**, and of more than two questions of one thread the others show when you ask for them. Only
-people who may answer see it there.
+until you press **Show more**. An answer goes only once all of it was shown, a decline at any time. Of more than two
+questions of one thread the others show when you ask for them. Only people who may answer see it there.
 
 A blue dot means something new since you last opened the thread. Under a thread is what it made: pull requests with
 their state and checks, files, and small pictures. Press a thread to read it and reply in it.
