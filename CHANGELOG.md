@@ -9,6 +9,7 @@ write to.
 
 - A pull request keeps its last known state while GitHub can't be read. It turned to "status unknown", and its thread could
   drop from **Ready for review** to **Idle** until the next good read.
+- Pull requests are followed in every project. Beyond 50 projects, those quiet the longest were left out.
 
 ## [0.9.0]
 
