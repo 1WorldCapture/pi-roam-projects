@@ -32,14 +32,18 @@ async function signedIn(): Promise<string | undefined> {
 	return login === "" ? undefined : login;
 }
 
-/** The states of the pull requests at `urls` (each one `PullUrl` takes); `unknown` for any the reader didn't write. */
+/**
+ * The states of the pull requests at `urls` (each one `PullUrl` takes); `unknown` for any the reader didn't write or can't
+ * read, and none at all while nobody is signed in or GitHub is out of reach.
+ */
 export async function readPulls(urls: readonly string[]): Promise<ReadonlyMap<string, PullNow>> {
 	const reader = urls.length === 0 ? undefined : await signedIn();
+	if (reader === undefined) return new Map();
 	return new Map(
 		await Promise.all(
 			urls.map(async (url): Promise<[string, PullNow]> => {
-				const answer = reader === undefined ? undefined : await gh(["pr", "view", url, "--json", FIELDS]);
-				return [url, answer === undefined ? UNKNOWN : pullNow(answer, reader!)];
+				const answer = await gh(["pr", "view", url, "--json", FIELDS]);
+				return [url, answer === undefined ? UNKNOWN : pullNow(answer, reader)];
 			}),
 		),
 	);

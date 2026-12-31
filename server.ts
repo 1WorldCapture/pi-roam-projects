@@ -21,6 +21,7 @@ import {
 	ProjectSessions,
 	Projects,
 	PULLS_KEPT,
+	type PullState,
 	Pulls,
 	SessionItems,
 	VIEWS_KEPT,
@@ -29,7 +30,7 @@ import {
 } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { projectsPlugin } from "./plugin.ts";
-import { newsOf, newWords, told } from "./src/pull-requests/news.ts";
+import { followed, MISSED_MAX, newsOf, newWords, told } from "./src/pull-requests/news.ts";
 import { nextAsked, readPulls, wordOfWriter } from "./src/pull-requests/pulls.ts";
 import { serveWatch } from "./src/pull-requests/watch.ts";
 import { sameFile, samePin } from "./src/shared/items.ts";
@@ -77,9 +78,6 @@ const StoredWatch = projectsPlugin.thingValue(ProjectKind, "watch", { version: 1
 /** How often reviews and comments woke a thread, by the pull request's address. */
 const Heard = projectsPlugin.thingValue(ProjectKind, "heard-words", { version: 1, schema: map(int()), empty: {} });
 
-/** How many opened pull requests a project watches, the newest. */
-const WATCHED_KEPT = 200;
-
 const MEMORY_FULL = `projects: the shared memory holds ${MEMORY_MAX} characters: shorten or drop what no longer matters first`;
 
 const VIEWS_FULL = `projects: a project has at most ${VIEWS_KEPT} custom views: remove one first`;
@@ -89,6 +87,9 @@ const PULL_LASTS_MS = 60_000;
 
 /** The projects whose pull requests are being asked for because someone looks: once at a time for each. */
 const refreshing = new Set<string>();
+
+/** How many looks in a row found nothing of a followed pull request, by project and address. A restart begins anew. */
+const missed = new Map<string, number>();
 
 export default defineFacet((host) => {
 	serveMarks(host, [Listed]);
@@ -132,6 +133,14 @@ export default defineFacet((host) => {
 			const heard = Heard.at(self, thing);
 			/** When a pull request was last asked for. */
 			const askedAt = (url: string) => pulls.value.value[url]?.at ?? 0;
+			/** Whether this look is one too many that found nothing of a followed pull request. */
+			const isMissed = (url: string, { state }: PullState) => {
+				const key = `${thing} ${url}`;
+				const times = state === "unknown" ? (missed.get(key) ?? 0) + 1 : 0;
+				if (times === 0) missed.delete(key);
+				else missed.set(key, times);
+				return times >= MISSED_MAX;
+			};
 			/** Changes one thread's outputs. */
 			const change = (
 				conversation: string,
@@ -205,12 +214,7 @@ export default defineFacet((host) => {
 						(before) => ({ ...before, pulls: [...new Set([...before.pulls, ...added])].slice(-PULLS_KEPT) }),
 						ctx,
 					);
-					if (opened === true)
-						await watch.update((before) => {
-							const fresh = { conversation, failed: "", conflict: "", said: "", wakes: 0 };
-							const all = Object.entries({ ...Object.fromEntries(added.map((url) => [url, fresh])), ...before });
-							return Object.fromEntries(all.slice(-WATCHED_KEPT));
-						}, ctx);
+					if (opened === true) await watch.update((before) => followed(before, added, conversation), ctx);
 					return null;
 				},
 				remember: async ({ line }, ctx) => {
@@ -259,12 +263,19 @@ export default defineFacet((host) => {
 				},
 				pullNews: async (_args, ctx) => {
 					if (!reacts.value.value) return [];
-					const open = Object.keys(watch.value.value).filter((url) => {
-						const state = pulls.value.value[url]?.is.state;
-						return state !== "merged" && state !== "closed";
-					});
-					if (open.length === 0) return [];
+					const all = Object.keys(watch.value.value);
+					if (all.length === 0) return [];
+					const over = all.filter((url) => isDone(pulls.value.value[url]?.is));
+					const open = all.filter((url) => !over.includes(url));
 					const now = await readPulls(nextAsked(open, askedAt));
+					for (const [url, { is }] of now) if (isDone(is) || isMissed(url, is)) over.push(url);
+					if (over.length > 0) {
+						for (const url of over) missed.delete(`${thing} ${url}`);
+						await watch.update(
+							(before) => Object.fromEntries(Object.entries(before).filter(([url]) => !over.includes(url))),
+							ctx,
+						);
+					}
 					const at = Date.now() as EpochMs;
 					const read = Object.fromEntries([...now].map(([url, { is }]) => [url, { is, at }]));
 					await pulls.update((before) => ({ ...before, ...read }), ctx);
@@ -373,6 +384,9 @@ export default defineFacet((host) => {
 		},
 	});
 });
+
+/** Whether a pull request is over: it is followed no more. */
+const isDone = (is: PullState | undefined) => is?.state === "merged" || is?.state === "closed";
 
 /** A new custom view's id. */
 function newViewId(): string {

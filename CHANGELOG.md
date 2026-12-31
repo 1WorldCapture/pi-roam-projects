@@ -25,6 +25,8 @@ write to.
 
 ### Fixed
 
+- New pull requests are followed in a project that opened two hundred before. The oldest now make room, and merged and closed
+  ones no longer count. One that can't be read for about two hours is followed no more.
 - **The orchestrator now hears of everything its threads finish.** When you wrote in a thread, answered its question, or
   GitHub had news of its pull request, the thread did the work and the orchestrator never learned of it. Each finished
   run now reaches it once, with the start of what you or the news said, also after a restart of Pi. This holds for the

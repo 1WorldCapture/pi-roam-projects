@@ -11,6 +11,7 @@ import { ids, type KindServer, kindServer, within } from "@earendil-works/pi-roa
 import { type ProjectId, ProjectKind } from "../contract.ts";
 import { projectsPlugin } from "../plugin.ts";
 import server from "../server.ts";
+import { MISSED_MAX } from "../src/pull-requests/news.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const PATH = process.env.PATH;
@@ -87,8 +88,7 @@ it("asks nothing of GitHub while nobody is signed in", async () => {
 	await asAgents((ref, ctx) => ref.addPulls!({ conversation: THREAD, pulls: [url(1)] }, ctx));
 	await asPerson(async (ref, ctx) => {
 		await ref.refreshPulls!({}, ctx);
-		const read = await until(ref.pulls!, (all) => Object.keys(all).length === 1, within("it", ctx));
-		assert.equal(read[url(1)]?.is.state, "unknown");
+		assert.deepEqual(ref.pulls!.value, {});
 	});
 	assert.deepEqual(await calls("+ pr"), []);
 });
@@ -185,4 +185,23 @@ it("wakes a thread for what people write twenty times at most", async () => {
 		}
 	}
 	assert.equal(woken, 20);
+});
+
+it("stops following what is merged, closed, or can't be read for long, and nothing while nobody is signed in", async () => {
+	const failed = { statusCheckRollup: [{ conclusion: "FAILURE" }] };
+	const asked = async (address: string) => (await calls(`+ pr view ${address} `)).length;
+	await onGitHub(url(1), { state: "MERGED" });
+	await onGitHub(url(2), { state: "CLOSED" });
+	await onGitHub(url(4), failed);
+	await opened(url(1), url(2), url(3), url(4));
+	assert.deepEqual(
+		(await news()).map(({ url }) => url),
+		[url(4)],
+	);
+	await rm(join(bin, "user"));
+	await news();
+	await writeFile(join(bin, "user"), "maya\n");
+	for (let look = 2; look <= MISSED_MAX + 3; look++) await news();
+	assert.deepEqual(await Promise.all([1, 2, 3].map((number) => asked(url(number)))), [1, 1, MISSED_MAX]);
+	assert.equal((await news()).length, 1, "the readable one is still followed");
 });
