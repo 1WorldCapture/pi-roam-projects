@@ -35,7 +35,10 @@ export type PlaceNow = { readonly name: string; readonly at: string; readonly th
 
 export type Role = "orchestrator" | "thread";
 
-/** How the project stands, as its agents are told it: each file its path, each pin its words. */
+/** A file or a pin: what it is, whatever its machine or it is called now, and the words for it. */
+export type Item = { readonly id: string; readonly words: string };
+
+/** How the project stands, as its agents are told it. */
 export type ProjectContext = {
 	readonly instructions: string;
 	readonly memory: string;
@@ -45,8 +48,8 @@ export type ProjectContext = {
 	readonly own: string | undefined;
 	/** Whether this conversation's builds and tests go to a Boxery VM. */
 	readonly vm: boolean;
-	readonly pins: readonly string[];
-	readonly files: readonly string[];
+	readonly pins: readonly Item[];
+	readonly files: readonly Item[];
 };
 
 /** How many of the files the prompt lists, the newest: the rest are a person's to find in the panel. */
@@ -69,9 +72,9 @@ export function projectPrompt(role: Role, context: ProjectContext, names: ToolNa
 	);
 	if (role === "orchestrator") lines.push("", ...placesWords(context));
 	if (role === "thread" && vm) lines.push("", ...VM);
-	if (pins.length > 0) lines.push("", PINNED, ...listed(pins));
+	if (pins.length > 0) lines.push("", PINNED, ...items(pins));
 	if (files.length > 0)
-		lines.push("", "Also added to the project, newest last:", ...listed(files.slice(-FILES_LISTED)));
+		lines.push("", "Also added to the project, newest last:", ...items(files.slice(-FILES_LISTED)));
 	return lines.join("\n");
 }
 
@@ -100,7 +103,11 @@ export const VM = [
 	"- If Boxery fails, say so and ask. Don't fall back to running it on the machine.",
 ];
 
-export function listed(lines: readonly string[]): string[] {
+export function items(list: readonly Item[]): string[] {
+	return listed(list.map(({ words }) => words));
+}
+
+function listed(lines: readonly string[]): string[] {
 	return lines.map((line) => `- ${line}`);
 }
 

@@ -52,8 +52,8 @@ type ToldProject = {
 	places: { name: string; at: string; threads: number }[];
 	own?: string;
 	vm: boolean;
-	pins: string[];
-	files: string[];
+	pins: { id: string; words: string }[];
+	files: { id: string; words: string }[];
 };
 
 const ToldDoc = defineDoc<{ told?: Told }>({
@@ -150,8 +150,8 @@ function kept({ instructions, memory, places, own, vm, pins, files }: ProjectCon
 		places: places.map((place) => ({ ...place })),
 		...(own === undefined ? {} : { own }),
 		vm,
-		pins: [...pins],
-		files: [...files],
+		pins: pins.map((pin) => ({ ...pin })),
+		files: files.map((file) => ({ ...file })),
 	};
 }
 

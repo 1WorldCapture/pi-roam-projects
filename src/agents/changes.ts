@@ -2,7 +2,7 @@
 // `told.ts` knows what each agent was told.
 
 import { openThreads } from "./places.ts";
-import { FILES_LISTED, listed, PINNED, type ProjectContext, placesWords, type Role, VM } from "./prompt.ts";
+import { FILES_LISTED, type Item, items, PINNED, type ProjectContext, placesWords, type Role, VM } from "./prompt.ts";
 
 /** What stands above the changes: the message comes between an agent's own work, or right after a person's words. */
 const HEAD =
@@ -57,22 +57,28 @@ function vmChange(before: boolean, now: boolean): string | undefined {
 	return now ? VM.join("\n") : "Builds and tests no longer go to a Boxery VM here: run them on the machine itself.";
 }
 
-function pinsChange(before: readonly string[], now: readonly string[]): (string | undefined)[] {
-	return [list("No longer pinned in the project:", without(before, now)), list(PINNED, without(now, before))];
+function pinsChange(before: readonly Item[], now: readonly Item[]): (string | undefined)[] {
+	return [list("No longer pinned in the project:", others(before, now)), list(PINNED, others(now, before))];
 }
 
 /** Files that came and went; one that was pinned, or no longer is, is still there. */
 function filesChange(before: ProjectContext, now: ProjectContext): (string | undefined)[] {
-	const gone = without(before.files, [...now.files, ...now.pins]);
-	const added = without(now.files, [...before.files, ...before.pins]);
+	const gone = others(before.files, [...now.files, ...now.pins]);
+	const added = others(now.files, [...before.files, ...before.pins]);
 	return [
 		list("No longer among the project's files:", gone.slice(-FILES_LISTED)),
 		list("Added to the project's files:", added.slice(-FILES_LISTED)),
 	];
 }
 
-function list(title: string, lines: readonly string[]): string | undefined {
-	return lines.length === 0 ? undefined : [title, ...listed(lines)].join("\n");
+function list(title: string, those: readonly Item[]): string | undefined {
+	return those.length === 0 ? undefined : [title, ...items(those)].join("\n");
+}
+
+/** Those of `list` that `known` hasn't: a machine called otherwise by now makes no other file. */
+function others(list: readonly Item[], known: readonly Item[]): Item[] {
+	const ids = new Set(known.map(({ id }) => id));
+	return list.filter(({ id }) => !ids.has(id));
 }
 
 /** The lines that say something. */

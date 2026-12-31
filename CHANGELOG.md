@@ -12,6 +12,7 @@ write to.
   memory changed it for every agent, and the provider's prompt cache lost each conversation, however long. Now the
   prompt stays as it is, and an agent gets what changed as a short message before its next request. Conversations you
   have already are read in full one last time, at their next request after this update.
+- Agents are told which machine each file and pinned file is on. The same path on two machines read as one file twice.
 
 ## [0.9.0]
 

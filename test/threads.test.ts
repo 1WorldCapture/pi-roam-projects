@@ -4,8 +4,8 @@ import { it } from "node:test";
 import type { EpochMs, SessionId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import type { SubagentRow } from "@earendil-works/pi-roam/v1/sessions";
-import type { Place } from "../contract.ts";
-import { followsMain, machineNamed, notHere, notOwn, threadNow } from "../src/agents/places.ts";
+import type { Place, ProjectFile } from "../contract.ts";
+import { fileWords, followsMain, machineNamed, notHere, notOwn, threadNow } from "../src/agents/places.ts";
 import { projectPrompt, waitsForThread } from "../src/agents/prompt.ts";
 import { pullNow } from "../src/pull-requests/pulls.ts";
 import { pullsIn } from "../src/pull-requests/pulls-in.ts";
@@ -85,8 +85,8 @@ it("tells the two roles apart, and adds what a person gave the project only when
 		places: [WORKSHOP],
 		own: undefined,
 		vm: false,
-		pins: ["/w/brief.md"],
-		files: ["/w/a.png"],
+		pins: [{ id: "1", words: "/w/brief.md" }],
+		files: [{ id: "2", words: "/w/a.png" }],
 	};
 	assert.match(
 		projectPrompt("thread", context, tools),
@@ -161,6 +161,18 @@ it("keeps threads to the machines the person ticked, and says which", () => {
 	const workshop = { machine: "h", name: "workshop", folder: "/home/maya", vms: true } as Place;
 	assert.equal(notHere("h", [workshop]), undefined);
 	assert.match(notHere("mac", [workshop]) ?? "", /workshop: `location: \{ machine: "h", folder: "\/home\/maya" \}`/);
+});
+
+it("tells of a file with the name of its machine, and with its id where the name says too little", () => {
+	const names = new Map([
+		["d", "This device"],
+		["t1", "twin"],
+		["t2", "twin"],
+	]);
+	const words = (machine: string) => fileWords({ machine, path: "/w/a.png" } as ProjectFile, names);
+	assert.equal(words("d"), "/w/a.png (on This device)");
+	assert.equal(words("gone"), "/w/a.png (on machine gone)");
+	assert.notEqual(words("t1"), words("t2"));
 });
 
 it("finds a machine as Pi's spawn does: by id, else by a name only one has, as written", () => {

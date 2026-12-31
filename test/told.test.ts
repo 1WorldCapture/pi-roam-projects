@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, it } from "node:test";
 import { BACKGROUND_CONTEXT as context, idOf, ThingsList, until, Workspace } from "@earendil-works/pi-roam/v1";
+import { Machines } from "@earendil-works/pi-roam/v1/environments";
 import {
 	owner,
 	TEST_MODEL_PROVIDER,
@@ -14,7 +15,7 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, type Message } from "@earendil-works/pi-roam/v1/worker";
-import { type ProjectId, ProjectKind } from "../contract.ts";
+import { type ProjectFile, type ProjectId, ProjectKind } from "../contract.ts";
 import { pluginCopy } from "./plugin-copy.ts";
 
 let t: TestServer;
@@ -107,6 +108,37 @@ it("tells what changed while an agent rested once, in one message, and nothing w
 	assert.equal(back.section, first.section);
 	assert.equal(back.told.length, 2);
 	assert.match(back.told[1]!, /Titles are red/);
+});
+
+it("names the machine of each file and pinned file, so that one path on two machines is two", async () => {
+	const [mine, theirs] = await asOwner(async (ctx) => {
+		const { machines } = await ctx.get(Machines, { workspace: h.workspace });
+		const { rows } = await until(machines, (all) => all.rows.length > 0, within("the machine", ctx));
+		const gone = "00000000-0000-7000-8000-000000000000" as (typeof rows)[number]["machine"];
+		return [rows[0]!.machine, gone] as const;
+	});
+	const on = (path: string) => [mine, theirs].map((machine) => ({ machine, path: path as ProjectFile["path"] }));
+	/** Adds a file and pins another, each on both machines, for `count` pins in all. */
+	const files = async (added: string, pinned: string, count: number) => {
+		await asOwner(async (ctx) => {
+			const thing = await ctx.get(ProjectKind.contract, { workspace: h.workspace, thing: project });
+			await thing.addFiles!({ files: on(added) }, ctx);
+			for (const file of on(pinned)) await thing.setPin!({ pin: { kind: "file", file }, pinned: true }, ctx);
+		});
+		const has = (held: { readonly ref: object }) =>
+			(held.ref as { pins?: { value: readonly unknown[] } }).pins?.value.length === count;
+		await h.held(project, has, context);
+	};
+	await files("/films/a.png", "/films/brief.md", 2);
+	const { section } = await ask();
+	const both = (path: string) => [`- ${path} (on This device)`, `- ${path} (on machine ${theirs})`].join("\n");
+	assert.ok(section.includes(`before you start:\n${both("/films/brief.md")}`), section);
+	assert.ok(section.includes(`newest last:\n${both("/films/a.png")}`), section);
+	await files("/films/b.png", "/films/plan.md", 4);
+	const later = await ask();
+	assert.equal(later.section, section);
+	for (const path of ["/films/b.png", "/films/plan.md"])
+		assert.ok(later.told[0]!.includes(JSON.stringify(both(path)).slice(1, -1)), later.told[0]);
 });
 
 it("writes the section anew after a compaction, without the older changes that were kept", async () => {

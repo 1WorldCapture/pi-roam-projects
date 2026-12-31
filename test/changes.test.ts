@@ -5,6 +5,7 @@ import { changesText } from "../src/agents/changes.ts";
 import type { ProjectContext } from "../src/agents/prompt.ts";
 
 const LINES = Array.from({ length: 12 }, (_, index) => `- Scene ${index + 1} is cut and has its sound`);
+const at = (...paths: readonly string[]) => paths.map((path) => ({ id: path, words: `${path} (on mac)` }));
 const BEFORE: ProjectContext = {
 	instructions: "Ship it",
 	memory: ["- Titles are red", ...LINES].join("\n"),
@@ -14,8 +15,8 @@ const BEFORE: ProjectContext = {
 	],
 	own: "location: mac",
 	vm: false,
-	pins: ["/w/brief.md"],
-	files: ["/w/a.png"],
+	pins: at("/w/brief.md"),
+	files: at("/w/a.png"),
 };
 const told = (now: Partial<ProjectContext>, role: "orchestrator" | "thread" = "thread", before = BEFORE) =>
 	changesText(role, before, { ...before, ...now })
@@ -75,17 +76,18 @@ it("tells a thread that builds go to a VM, or no longer do", () => {
 
 it("tells which files and pins came and went, and a file that is pinned only as that", () => {
 	assert.equal(
-		told({ files: ["/w/b.png"] }),
-		"No longer among the project's files:\n- /w/a.png\n\nAdded to the project's files:\n- /w/b.png",
+		told({ files: at("/w/b.png") }),
+		"No longer among the project's files:\n- /w/a.png (on mac)\n\nAdded to the project's files:\n- /w/b.png (on mac)",
 	);
 	assert.match(
-		told({ files: [], pins: ["/w/brief.md", "/w/a.png"] })!,
-		/^Pinned in the project\.[^\n]*\n- \/w\/a\.png$/,
+		told({ files: [], pins: at("/w/brief.md", "/w/a.png") })!,
+		/^Pinned in the project\.[^\n]*\n- \/w\/a\.png \(on mac\)$/,
 	);
 	assert.equal(
-		told({ files: ["/w/a.png", "/w/brief.md"], pins: [] }),
-		"No longer pinned in the project:\n- /w/brief.md",
+		told({ files: at("/w/a.png", "/w/brief.md"), pins: [] }),
+		"No longer pinned in the project:\n- /w/brief.md (on mac)",
 	);
-	const many = Array.from({ length: 60 }, (_, index) => `/w/${index}`);
+	const many = at(...Array.from({ length: 60 }, (_, index) => `/w/${index}`));
 	assert.equal(told({ files: [...BEFORE.files, ...many] })!.split("\n").length, 41, "the newest, as the prompt does");
+	assert.equal(told({ files: [{ id: "/w/a.png", words: "/w/a.png (on studio)" }] }), undefined, "its machine renamed");
 });

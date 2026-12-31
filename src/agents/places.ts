@@ -1,11 +1,22 @@
 // Where a project's threads may run: the machines a person ticked, and what keeps threads to them. No server or page
 // code.
 
-import type { Place } from "../../contract.ts";
+import type { Place, ProjectFile } from "../../contract.ts";
 
 /** A place as a spawn's `location` gives it. */
 export function locationWords({ machine, folder }: { readonly machine: string; readonly folder: string }): string {
 	return `location: { machine: "${machine}", folder: "${folder}" }`;
+}
+
+/**
+ * A file as an agent is told of it: always with its machine, also when that is the agent's own, so that the words are the
+ * same for a thread that moves. `names` are the machines' by id; one without a name of its own is told by its id too.
+ */
+export function fileWords({ machine, path }: ProjectFile, names: ReadonlyMap<string, string>): string {
+	const name = names.get(machine);
+	if (name === undefined) return `${path} (on machine ${machine})`;
+	const shared = [...names.values()].filter((other) => other === name).length > 1;
+	return `${path} (on ${name}${shared ? `, machine ${machine}` : ""})`;
 }
 
 /** How many threads that aren't resolved a machine has, as the orchestrator is told. */

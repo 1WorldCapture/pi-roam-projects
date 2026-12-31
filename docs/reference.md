@@ -134,8 +134,8 @@ removes the view, which never deletes the artifact. Everyone in the project sees
 The orchestrator is told to give work to threads and stay free to talk. Calls that would make it wait for a thread are
 refused. Reports of runs it didn't start say who or what did. Threads are told to keep their line in the list current, and to ask you when only you can decide.
 
-Every agent starts with the project as it stands: your instructions, the whole shared memory, pins, files and, for the
-orchestrator, the machines with how many open threads each has. That text then stays as it is, because a provider's
+Every agent starts with the project as it stands: your instructions, the whole shared memory, pins and files, each file
+with the name of its machine, and, for the orchestrator, the machines with how many open threads each has. That text then stays as it is, because a provider's
 prompt cache holds only what comes before the first change. When something changes, each agent gets a message with just
 that, right before its next request. Several changes while it rests make one message, and nobody is woken for it. The
 conversation doesn't show these messages. After a compaction or a handoff an agent starts with the whole project again.
