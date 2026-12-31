@@ -1,6 +1,7 @@
 // A project's session on a real server with real workers and scripted models, without a page: what tests of the threads'
 // runs need of it.
-import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -22,6 +23,7 @@ import {
 	type WorkspaceId,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
+import { Machines } from "@earendil-works/pi-roam/v1/environments";
 import { type ConversationKey, inputAuthor, saidParts } from "@earendil-works/pi-roam/v1/harness";
 import { AgentConversation, AgentKind, SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
@@ -34,8 +36,9 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import type { ConversationView, EntryRecord } from "@earendil-works/pi-roam/v1/web";
-import { HeardEntry, ProjectKind } from "../contract.ts";
-import { MODELS, modelsByTask } from "./models-by-task.ts";
+import type { Message } from "@earendil-works/pi-roam/v1/worker";
+import { HeardEntry, type ProjectId, ProjectKind } from "../contract.ts";
+import { MODELS, modelsByTask, REQUESTS } from "./models-by-task.ts";
 import { pluginCopy } from "./plugin-copy.ts";
 
 /** What a conversation took in: whose words, and what they are. */
@@ -47,6 +50,10 @@ export type Came = {
 };
 
 export type World = Awaited<ReturnType<typeof openWorld>>;
+
+type ProjectRef = Awaited<ReturnType<typeof projectAt>>;
+const projectAt = (ctx: Ctx<PiRoamPrincipal>, workspace: WorkspaceId, thing: ProjectId) =>
+	ctx.get(ProjectKind.contract, { workspace, thing });
 
 /** A server with this plugin and the scripted models; `open` starts it otherwise, as a page's. */
 export async function openWorld(
@@ -96,6 +103,10 @@ const sign = (name) => tools.bash({ command: "touch ${base}/" + name });
 ${body}`,
 			}),
 		go: (sign: string) => writeFile(join(base, sign), ""),
+		/** Waits until a script gave its sign (`sign`). */
+		signed: async (sign: string) => {
+			while (!existsSync(join(base, sign))) await new Promise((done) => setTimeout(done, 50));
+		},
 		/** A session whose models answer by `scripts`; `project`: its thing, unless left out. */
 		start: async (
 			scripts: Readonly<Record<string, readonly string[]>>,
@@ -122,6 +133,28 @@ ${body}`,
 				const here = await ctx.get(Workspace, { workspace });
 				return (await here.makeThing!({ kind: ProjectKind.name, name: "Films", input: {} }, ctx)).thing;
 			}),
+		/** The project, as the person has it. */
+		withProject: <T>(work: (project: ProjectRef, ctx: Ctx<PiRoamPrincipal>) => Promise<T>): Promise<T> =>
+			as(async (ctx) => {
+				const things = await ctx.get(ThingsList, { workspace, kind: ProjectKind.name, from: "" });
+				const { rows } = await until(things.list, (list) => list.rows.length > 0, within("the project", ctx));
+				return work(await projectAt(ctx, workspace, idOf(ProjectKind, rows[0]!)!), ctx);
+			}),
+		/** Ticks the machine this runs on for the project's threads. */
+		tickHere: () =>
+			world.withProject(async (project, ctx) => {
+				const { machines } = await ctx.get(Machines, { workspace: pi });
+				const { rows } = await until(machines, (all) => all.rows.length > 0, within("the machine", ctx));
+				const { machine, name } = rows[0]!;
+				await project.setPlace!({ machine, place: { machine, name, folder: base as never, vms: false } }, ctx);
+			}),
+		/** Every request a conversation sent so far, by its script's key, as the model got it. */
+		requests: async (key: string): Promise<readonly (readonly Message[])[]> =>
+			(await readFile(join(base, "models", REQUESTS), "utf8"))
+				.trimEnd()
+				.split("\n")
+				.map((line) => JSON.parse(line) as { readonly key: string; readonly messages: readonly Message[] })
+				.flatMap((request) => (request.key === key ? [request.messages] : [])),
 		removeThing: (thing: ThingId) =>
 			as(async (ctx) => {
 				await (await ctx.get(Workspace, { workspace })).removeThing!({ thing }, ctx);

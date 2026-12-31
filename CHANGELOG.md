@@ -3,6 +3,16 @@
 A project is a session whose agent, the orchestrator, gives work to threads: agents of their own that you can read and
 write to.
 
+## Unreleased
+
+### Fixed
+
+- **A change of the project no longer makes every agent's conversation be read again at full price.** Shared memory, added
+  files, pins and the number of open threads stood in the system prompt, which most models get first. One new line of
+  memory changed it for every agent, and the provider's prompt cache lost each conversation, however long. Now the
+  prompt stays as it is, and an agent gets what changed as a short message before its next request. Conversations you
+  have already are read in full one last time, at their next request after this update.
+
 ## [0.9.0]
 
 ### Added

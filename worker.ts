@@ -39,6 +39,7 @@ import {
 	getThingWith,
 	SessionHarness,
 	SessionSettings,
+	shownText,
 	thingHarness,
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import {
@@ -54,17 +55,10 @@ import {
 	Steps,
 } from "./contract.ts";
 import { projectsPlugin } from "./plugin.ts";
-import {
-	followsMain,
-	locationWords,
-	machineNamed,
-	notHere,
-	notOwn,
-	placeLine,
-	threadNow,
-} from "./src/agents/places.ts";
+import { followsMain, locationWords, machineNamed, notHere, notOwn, threadNow } from "./src/agents/places.ts";
 import { NO_WAITING, projectPrompt, type ToolNames, waitsForThread } from "./src/agents/prompt.ts";
 import { threadReports } from "./src/agents/reports.ts";
+import { PROJECT_SECTION, toldSection } from "./src/agents/told.ts";
 import { BRANCH_PATTERN, makeWorktree, REPO_PATTERN, removeWorktree } from "./src/agents/worktrees.ts";
 import { pullsIn } from "./src/pull-requests/pulls-in.ts";
 import { samePin } from "./src/shared/items.ts";
@@ -102,7 +96,8 @@ const NAMES: ToolNames = {
 export default defineFacet((host) => {
 	contribute(host, projectsPlugin.id("project-part"), (self) => {
 		const settings = self.registry(SessionSettings);
-		const reports = threadReports({ settings, harness: self.registry(SessionHarness) });
+		const harness = self.registry(SessionHarness);
+		const reports = threadReports({ settings, harness });
 		/** Whether a conversation is the orchestrator's; `undefined` while the session's settings aren't known. */
 		const orchestrates = (conversation: Parameters<typeof conversationKey>[0]) => {
 			const now = settings.value;
@@ -260,23 +255,32 @@ export default defineFacet((host) => {
 				],
 				prompt: [
 					{
-						key: "project",
-						render: ({ conversationId: asking }) => {
+						key: PROJECT_SECTION,
+						render: ({ conversationId: asking, shown }, context) => {
 							const main = orchestrates(asking);
-							if (main === undefined) return undefined;
+							// Not known yet, as while a worker starts: the text stays, never dropped and added again.
+							if (main === undefined || read === undefined) return shownText(shown, PROJECT_SECTION);
 							const own = locationOf(asking);
-							return projectPrompt(
-								main ? "orchestrator" : "thread",
+							const role = main ? "orchestrator" : "thread";
+							return toldSection(
+								harness.value,
+								{ conversationId: asking, shown },
+								role,
 								{
-									instructions: read?.goal.value ?? "",
-									memory: read?.memory.value ?? "",
-									places: placesNow().map((place) => placeLine(place, threadsOn(place.machine))),
+									instructions: read.goal.value,
+									memory: read.memory.value,
+									places: placesNow().map((place) => ({
+										name: place.name,
+										at: locationWords(place),
+										threads: threadsOn(place.machine),
+									})),
 									own: own === null ? undefined : locationWords(own),
 									vm: placesNow().some(({ machine, vms }) => vms && machine === own?.machine),
-									pins: (read?.pins.value ?? []).map(pinWords),
-									files: unpinned(read?.files.value ?? [], read?.pins.value ?? []).map(({ path }) => path),
+									pins: read.pins.value.map(pinWords),
+									files: unpinned(read.files.value, read.pins.value).map(({ path }) => path),
 								},
-								NAMES,
+								(project) => projectPrompt(role, project, NAMES),
+								context,
 							);
 						},
 					},

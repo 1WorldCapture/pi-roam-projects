@@ -8,10 +8,9 @@ export function locationWords({ machine, folder }: { readonly machine: string; r
 	return `location: { machine: "${machine}", folder: "${folder}" }`;
 }
 
-/** A machine as the orchestrator's prompt lists it: where threads start on it, and how many open ones it has. */
-export function placeLine(place: Place, threads: number): string {
-	const busy = threads === 0 ? "no open threads" : threads === 1 ? "1 open thread" : `${threads} open threads`;
-	return `${place.name}: \`${locationWords(place)}\` (${busy})`;
+/** How many threads that aren't resolved a machine has, as the orchestrator is told. */
+export function openThreads(count: number): string {
+	return count === 0 ? "no open threads" : count === 1 ? "1 open thread" : `${count} open threads`;
 }
 
 /**
@@ -30,7 +29,7 @@ export function machineNamed(
 /** Why a thread may not work on `machine` (none: it works nowhere) while the person ticked `places`, or nothing. */
 export function notHere(machine: string | undefined, places: readonly Place[]): string | undefined {
 	if (places.some((place) => place.machine === machine)) return undefined;
-	const lines = places.map((place) => placeLine(place, 0).replace(/ \(.*\)$/, "")).join("; ");
+	const lines = places.map((place) => `${place.name}: \`${locationWords(place)}\``).join("; ");
 	return `projects: the person chose where this project's threads run. Start it with one of these: ${lines}. If the work can only be done elsewhere, ask the person to tick that machine in the project's Machines tab (beside Context).`;
 }
 

@@ -1,5 +1,8 @@
 // What the agents of a project's session are told: the orchestrator how to run threads, a thread how to report. Plain
-// text, no state: the worker says who asks and what the goal is.
+// text, no state: the worker says who asks and how the project stands. A change of the project is never told by changing
+// this text, but in a message of its own (`changes.ts`, `told.ts`).
+
+import { openThreads } from "./places.ts";
 
 /** The installed names of the tools the texts name. */
 export type ToolNames = {
@@ -27,12 +30,17 @@ export function waitsForThread(name: string, args: Readonly<Record<string, unkno
 	return (name === names.spawn || name === names.send) && (args.wait === true || args.once === true);
 }
 
-/** What a person gave the project, as the prompt lists it: each file its path, each pin its words. */
+/** A ticked machine: its name, where threads start on it as a spawn's `location`, and how many open ones it has. */
+export type PlaceNow = { readonly name: string; readonly at: string; readonly threads: number };
+
+export type Role = "orchestrator" | "thread";
+
+/** How the project stands, as its agents are told it: each file its path, each pin its words. */
 export type ProjectContext = {
 	readonly instructions: string;
 	readonly memory: string;
-	/** The machines the person ticked for threads, a line each; none: only the project's own. */
-	readonly places: readonly string[];
+	/** The machines the person ticked for threads; none: only the project's own. */
+	readonly places: readonly PlaceNow[];
 	/** Where the project works, as a spawn's `location`; none: nowhere. */
 	readonly own: string | undefined;
 	/** Whether this conversation's builds and tests go to a Boxery VM. */
@@ -42,40 +50,48 @@ export type ProjectContext = {
 };
 
 /** How many of the files the prompt lists, the newest: the rest are a person's to find in the panel. */
-const FILES_LISTED = 40;
+export const FILES_LISTED = 40;
 
 /** The section of a project's prompt for its orchestrator or one of its threads. */
-export function projectPrompt(role: "orchestrator" | "thread", context: ProjectContext, names: ToolNames): string {
+export function projectPrompt(role: Role, context: ProjectContext, names: ToolNames): string {
 	const lines = role === "orchestrator" ? orchestrator(names) : thread(names);
-	const { instructions, memory, places, own, vm, pins, files } = context;
+	const { instructions, memory, vm, pins, files } = context;
+	lines.push(
+		"",
+		'Below is the project as it stood when this was written. What changes later reaches you as a message from "Projects": where the two differ, the later message holds.',
+	);
 	if (instructions.trim() !== "")
 		lines.push("", "The project's instructions, as a person wrote them:", instructions.trim());
 	lines.push(
 		"",
 		`The project has a shared memory that you and all its other agents read. Threads don't see each other's conversations, so what others must know goes there: decisions with their reason, requirements, pitfalls, what the person prefers. Add a line with ${names.remember} when you learn one, and correct what is no longer true with ${names.editMemory}. Leave out progress, and what the code or the instructions say already.`,
-		memory.trim() === "" ? "It is empty so far." : `The shared memory now:\n${memory.trim()}`,
+		memory.trim() === "" ? "It is empty so far." : `The shared memory:\n${memory.trim()}`,
 	);
-	if (role === "orchestrator" && places.length > 0)
-		lines.push(
-			"",
-			"The person chose where threads run, so that no one machine carries all the work. Start every thread with one of these locations, the one with the fewest open threads first unless the work needs a certain machine. Starting or moving one anywhere else is refused. Files are not shared between machines: say where things are.",
-			...listed(places),
-		);
-	if (role === "orchestrator" && places.length === 0)
-		lines.push(
-			"",
-			`${own === undefined ? "This project works on no machine, so neither do its threads" : `Threads run only on this project's own machine: leave \`location\` out, or give this one, in any folder there: \`${own}\``}. Starting one on another machine, or moving one there, is refused until the person ticks that machine in the project's Machines tab (beside Context), so don't try others: ask the person when work needs one.`,
-		);
+	if (role === "orchestrator") lines.push("", ...placesWords(context));
 	if (role === "thread" && vm) lines.push("", ...VM);
-	if (pins.length > 0)
-		lines.push("", "Pinned in the project. Read what bears on your work before you start:", ...listed(pins));
+	if (pins.length > 0) lines.push("", PINNED, ...listed(pins));
 	if (files.length > 0)
 		lines.push("", "Also added to the project, newest last:", ...listed(files.slice(-FILES_LISTED)));
 	return lines.join("\n");
 }
 
+/** What stands above pinned files and artifacts. */
+export const PINNED = "Pinned in the project. Read what bears on your work before you start:";
+
+/** Where the orchestrator may start threads. */
+export function placesWords({ places, own }: Pick<ProjectContext, "places" | "own">): string[] {
+	if (places.length > 0)
+		return [
+			"The person chose where threads run, so that no one machine carries all the work. Start every thread with one of these locations, the one with the fewest open threads first unless the work needs a certain machine. Starting or moving one anywhere else is refused. Files are not shared between machines: say where things are.",
+			...listed(places.map(({ name, at, threads }) => `${name}: \`${at}\` (${openThreads(threads)})`)),
+		];
+	return [
+		`${own === undefined ? "This project works on no machine, so neither do its threads" : `Threads run only on this project's own machine: leave \`location\` out, or give this one, in any folder there: \`${own}\``}. Starting one on another machine, or moving one there, is refused until the person ticks that machine in the project's Machines tab (beside Context), so don't try others: ask the person when work needs one.`,
+	];
+}
+
 /** How a thread keeps heavy work off a machine that has Boxery. */
-const VM = [
+export const VM = [
 	"On this machine, builds, tests, dev servers, browsers and package installs run in a Boxery VM of your own, never on the machine itself. Git, `gh` and reading or editing files stay here.",
 	"- When you first need one, borrow a ready VM: `boxery lease acquire --ttl 3600 --holder <short name of your work>` prints its NAME. Renew the lease while you work (`boxery lease renew NAME --ttl 3600`): an expired one is wiped. With none free, make your own, which takes minutes: `boxery new pi-<short name> --headless`. Never use or remove any other VM.",
 	"- From your worktree, `boxery sync NAME` puts your files into the VM's `~/project`; sync again after each change. If it refuses because the repository holds a file that looks like a credential, don't work around the check: for a public repository, push your branch and clone or pull it inside the VM over https; otherwise ask the person.",
@@ -84,7 +100,7 @@ const VM = [
 	"- If Boxery fails, say so and ask. Don't fall back to running it on the machine.",
 ];
 
-function listed(lines: readonly string[]): string[] {
+export function listed(lines: readonly string[]): string[] {
 	return lines.map((line) => `- ${line}`);
 }
 
