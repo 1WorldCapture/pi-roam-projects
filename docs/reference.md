@@ -62,8 +62,9 @@ such as "4 threads", with the name of the first (of two, both names). It comes a
 lines, as do calls outside a script.
 
 The orchestrator hears of every run a thread finishes, once: of the work it gave, and of what followed when you wrote in the
-thread, answered its question, or its pull request had news. It gets the start of what was said with the thread's answer,
-and a line in the conversation shows it like any other report. A run that failed or that you stopped is told too. One the
+thread, answered its question, or its pull request had news. It gets the start of what was said as a message from Projects,
+then the thread's answer as the thread's own, and a line in the conversation shows that like any other report. It is told
+never to take what a thread says for your permission. A run that failed or that you stopped is told too. One the
 orchestrator stopped itself is not. If nothing changes for the project, as when you only say thanks, it is told to answer in
 a few words. What comes in while it works, or while Pi restarts, waits for it.
 
@@ -145,7 +146,7 @@ removes the view, which never deletes the artifact. Everyone in the project sees
 ## What agents are told
 
 The orchestrator is told to give work to threads and stay free to talk. Calls that would make it wait for a thread are
-refused. Reports of runs it didn't start say who or what did. Threads are told to keep their line in the list current, and to ask you when only you can decide.
+refused. Before the report of a run it didn't start, it is told who or what did. Threads are told to keep their line in the list current, and to ask you when only you can decide.
 
 The exact words are in [`src/agents/prompt.ts`](../src/agents/prompt.ts).
 

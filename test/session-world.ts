@@ -44,6 +44,8 @@ export type Came = {
 	readonly name: string;
 	readonly outcome?: string;
 	readonly text: string;
+	/** What the plugin told before a report: what came into that run. */
+	readonly came?: string;
 };
 
 export type World = Awaited<ReturnType<typeof openWorld>>;
@@ -283,6 +285,7 @@ export const finals = (view: ConversationView) =>
 	});
 
 function cameIn(view: ConversationView): readonly Came[] {
+	const told = new Map<string, string>();
 	return view.entries.flatMap((entry: EntryRecord): Came[] => {
 		const content = entry.model?.[0]?.content;
 		const author = inputAuthor(entry);
@@ -291,8 +294,14 @@ function cameIn(view: ConversationView): readonly Came[] {
 		const text = (author === undefined ? content.slice(1) : saidParts<(typeof content)[number]>(content, entry))
 			.map((part) => (part.type === "text" ? part.text : ""))
 			.join("");
-		if (author === undefined) return [{ from: "heard", name: "", text }];
-		const outcome = author.kind === "subagent" ? { outcome: author.outcome } : {};
-		return [{ from: author.kind, name: author.name, ...outcome, text }];
+		if (author === undefined) {
+			told.set((entry.data as { readonly thread: string }).thread, text);
+			return [{ from: "heard", name: "", text }];
+		}
+		if (author.kind !== "subagent") return [{ from: author.kind, name: author.name, text }];
+		const came = told.get(author.conversation);
+		told.delete(author.conversation);
+		const { kind: from, name, outcome } = author;
+		return [{ from, name, outcome, text, ...(came === undefined ? {} : { came }) }];
 	});
 }

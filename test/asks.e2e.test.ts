@@ -5,7 +5,7 @@ import { afterEach, it } from "node:test";
 import { BACKGROUND_CONTEXT as context, PI_WORKSPACE, Workspace } from "@earendil-works/pi-roam/v1";
 import { DESKTOP, type OpenedPage, openPage, owner, PHONE, person } from "@earendil-works/pi-roam/v1/testing";
 import { knownConflicts } from "./card-conflicts.ts";
-import { isBusy, openWorld, type World } from "./session-world.ts";
+import { type Came, isBusy, openWorld, type World } from "./session-world.ts";
 
 let w: World | undefined;
 let page: OpenedPage | undefined;
@@ -124,6 +124,9 @@ const inRow = async (name: string) => {
 	return "[data-test]";
 };
 
+/** What came into a thread's run and its report, as the orchestrator reads them. */
+const inAll = ({ came, text }: Came) => `${came ?? ""}\n${text}`;
+
 it("answers a question from the list, and the orchestrator hears of what came of it", async () => {
 	const { world, browser } = await asking({
 		"Export review comments": {
@@ -153,7 +156,7 @@ it("answers a question from the list, and the orchestrator hears of what came of
 	await browser.wait(`document.querySelector('[data-projects-group="needs"]') === null`);
 	const [, report] = await world.reports(2);
 	assert.match(
-		report!.text,
+		inAll(report!),
 		/A person answered its question "Should resolved comments be sent too\?" with "Yes"[\s\S]*RESOLVED COMMENTS ARE SENT\./,
 	);
 	// The report has its line in the conversation, as Pi's own have.
@@ -209,7 +212,7 @@ it("cuts a long question and many choices, and reaches all of them by keyboard",
 		"document.activeElement?.closest('[data-projects-thread]')?.textContent.includes('Export review comments')",
 	);
 	const reports = await world.reports(3);
-	assert.match(reports[2]!.text, /with "Leave comments out"[\s\S]*CHOSEN\./);
+	assert.match(inAll(reports[2]!), /with "Leave comments out"[\s\S]*CHOSEN\./);
 	assert.ok(await browser.evaluate(`${ROW("Check narrow terminals")} !== undefined`), "the other still asks");
 });
 
@@ -268,7 +271,7 @@ it("takes written answers, several questions at once, a decline and one taken ba
 	await world.go("back");
 	await browser.wait(`${ROW("Create the clips")} === undefined`);
 	await world.rests("Write the release notes", 2);
-	const said = (await world.reports(3)).map(({ text }) => text).join("\n");
+	const said = (await world.reports(3)).map(inAll).join("\n");
 	for (const words of [
 		/"Which version is it\?" with "0\.9"/,
 		/"Who reads them\?" with "People who skipped a version"/,
@@ -308,7 +311,7 @@ it("shows it on a phone, in the light", async () => {
 	await browser.click(`${row} [type="submit"]`);
 	await browser.wait(`${ROW("Check narrow terminals")} === undefined`);
 	const reports = await world.reports(3);
-	assert.match(reports[2]!.text, /with "100 columns"[\s\S]*WIDTH CHOSEN\./);
+	assert.match(inAll(reports[2]!), /with "100 columns"[\s\S]*WIDTH CHOSEN\./);
 });
 
 /** A phone opens the panel behind the chat: its tab, once it is there. */

@@ -24,6 +24,8 @@ write to.
 - Agents are told that the shared memory is notes by agents, which never override your instructions or give your permission.
   Its lines, and the names of files, artifacts and machines, are set apart from the text around them. New lines of memory,
   notes and steps keep to one line each.
+- What came into a thread that you or GitHub woke reaches the orchestrator as a message of its own, before the thread's
+  report. The report has only the thread's words, and the orchestrator is told never to take those for yours.
 - Pull requests are read a few at a time, however many a project has and however many people look.
 
 ### Fixed

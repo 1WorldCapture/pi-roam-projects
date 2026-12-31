@@ -1,10 +1,11 @@
 // Every finished run of a thread reaches the orchestrator once. Pi itself reports a run that took in a message of the
 // orchestrator's, and no other: one a person's words started, the answer to the thread's question, news of its pull
 // request, another thread. Those are reported here, as Pi does it: an input by the thread, which starts a turn of the
-// orchestrator or joins the one under way.
+// orchestrator or joins the one under way. What came in is told just before it in a message of the plugin's own: a thread's
+// report holds the thread's words alone, so none can say in it who wrote what.
 //
 // Who reports a run is decided from its own entries, which never change: one by the orchestrator among them makes it
-// Pi's. The report is a Durable task's, whose commit both ends the task and hands the report over: a restart before it
+// Pi's. The report is a Durable task's, whose last commit both ends the task and hands the report over: a restart before it
 // brings the report later, and none brings it twice. A run that answered makes that task before it ends (`afterRun`).
 // One that failed or was stopped asks no such hook, so its end makes it (`onRunEnd`), and what a crash cut off there is
 // found as the session's worker starts again (`catchUp`).
@@ -42,7 +43,7 @@ import type {
 import { StopsDoc } from "@earendil-works/pi-roam/v1/worker/sessions";
 import { HeardEntry } from "../../contract.ts";
 import { projectsPlugin } from "../../plugin.ts";
-import { answerWords, heardIn, quote, reportOf, saidLines } from "./heard.ts";
+import { answerWords, cameInto, heardIn, quote, saidLines } from "./heard.ts";
 
 /** The tool that asks a person something. */
 const ASK = agentTool(Workspace.name, "ask");
@@ -84,9 +85,13 @@ type ReportInput = {
 	readonly thread: ConversationId;
 	readonly outcome: "answered" | "failed" | "stopped";
 	readonly text: string;
+	/** What came into the run (`cameInto`); none in a task of an earlier build, whose `text` has it. */
+	readonly came?: string;
 };
 type NoteInput = { readonly thread: ConversationId; readonly upTo: EntryId; readonly said: string[] };
 type Phase = { phase: "bring" };
+/** A report's phase: what came in is told in a commit of its own, as one commit takes a single message. */
+type ReportPhase = { phase: "tell" } | Phase;
 
 /** What reporting reads of the worker. */
 export type ReportSources = {
@@ -106,8 +111,18 @@ export function threadReports({ settings, harness }: ReportSources) {
 		return key === now.main ? undefined : now.conversations.get(key)?.name;
 	};
 
+	type Reporting = Runtime<ReportInput, ReportPhase>;
+	/** Tells what came into the run, in the commit that moves the task on: a restart tells it no second time. */
+	const tell = async ({ thread, came }: ReportInput, runtime: Reporting, context: Context) => {
+		const now = await known(context);
+		const main = await runtime.conversation(conversationId(now.main), context);
+		await runtime.commit(async (tx) => {
+			if (came !== undefined) await main?.admit(tx, told(thread, came, runtime.now()));
+			return { status: "running", checkpoint: { phase: "bring" } };
+		}, context);
+	};
 	/** Hands over the report, in the commit that ends the task. */
-	const bring = async ({ thread, outcome, text }: ReportInput, runtime: Runtime<ReportInput>, context: Context) => {
+	const bring = async ({ thread, outcome, text }: ReportInput, runtime: Reporting, context: Context) => {
 		const now = await known(context);
 		const main = await runtime.conversation(conversationId(now.main), context);
 		const author: InputAuthor = {
@@ -121,13 +136,19 @@ export function threadReports({ settings, harness }: ReportSources) {
 			return DONE;
 		}, context);
 	};
-	const Report = defineTask<ReportInput, Phase, null>({
+	const Report = defineTask<ReportInput, ReportPhase, null>({
 		name: projectsPlugin.id("thread-report"),
 		version: 1,
-		initial: () => ({ phase: "bring" }),
-		phases: { bring: (task, runtime, context) => bring(task.input, runtime, context) },
+		initial: () => ({ phase: "tell" }),
+		phases: {
+			tell: (task, runtime, context) => tell(task.input, runtime, context),
+			bring: (task, runtime, context) => bring(task.input, runtime, context),
+		},
 		// A Stop just after the answer: the run finished all the same.
-		abort: (task, runtime, context) => bring(task.input, runtime, context),
+		abort: async (task, runtime, context) => {
+			if (task.state.checkpoint.phase === "tell") await tell(task.input, runtime, context);
+			await bring(task.input, runtime, context);
+		},
 	});
 
 	/** Writes what others said in a run Pi reports into the orchestrator's conversation, each word once. */
@@ -138,17 +159,8 @@ export function threadReports({ settings, harness }: ReportSources) {
 		await runtime.commit(async (tx) => {
 			const doc = await tx.doc(ThreadDoc, thread);
 			if (doc.noted >= upTo || main === undefined) return DONE;
-			const text = `Said in thread "${name}" while it worked on what you gave it (its report comes by itself):\n${saidLines(said)}`;
-			// An input's words with their sender, as the model reads every message, without being an input.
-			const { content } = inputDraft(PROJECTS, text, []);
-			await main.admit(tx, {
-				type: "write",
-				entry: {
-					kind: HeardEntry.kind,
-					data: { thread: conversationKey(thread) },
-					model: [{ role: "user", content, timestamp: runtime.now() }],
-				},
-			});
+			const text = `Said in thread ${quote(name)} while it worked on what you gave it, in quotes (its report follows as its own message):\n${saidLines(said)}`;
+			await main.admit(tx, told(thread, text, runtime.now()));
 			doc.noted = upTo;
 			return DONE;
 		}, context);
@@ -180,13 +192,14 @@ export function threadReports({ settings, harness }: ReportSources) {
 		// A continue that found nothing to go on with is nobody's news, nor is the orchestrator's own stop.
 		if (end.reason === "nothing_to_answer" || (end.reason === "aborted" && !byPerson)) return;
 		const stopped = end.reason === "aborted" || end.reason === "reset";
-		const became = stopped
-			? "A person stopped it before it answered."
+		const text = stopped
+			? "Stopped before it answered."
 			: `Failed: ${end.reason}.${end.detail === undefined ? "" : ` ${end.detail}`}`;
 		const report: ReportInput = {
 			thread,
 			outcome: stopped ? "stopped" : "failed",
-			text: reportOf(said, became),
+			text,
+			came: cameInto(end.name, said, stopped),
 		};
 		await tx.createTask(Report, report, owned);
 	};
@@ -212,14 +225,15 @@ export function threadReports({ settings, harness }: ReportSources) {
 		},
 		afterRun: async (run, api, context) => {
 			const thread = api.conversationId;
-			if (nameOf(await known(context), thread) === undefined) return undefined;
+			const name = nameOf(await known(context), thread);
+			if (name === undefined) return undefined;
 			const doc = await api.snapshot(ThreadDoc, thread, context);
 			const from = Math.max(run.first, (doc?.failed?.last ?? 0) + 1);
 			const entries = await readEntries((cursor) => api.entries(range(from, run.last), PAGE, cursor, context));
 			const { orchestrator, said } = heardIn(entries, asked(doc));
 			if (orchestrator) return undefined;
-			const text = reportOf(said, answerWords(await api.entry(run.answer, context)));
-			const report: ReportInput = { thread, outcome: "answered", text };
+			const text = answerWords(await api.entry(run.answer, context));
+			const report: ReportInput = { thread, outcome: "answered", text, came: cameInto(name, said) };
 			return { tasks: [hookTask(Report, report)] };
 		},
 		onRunEnd: async (end: RunEnd, api, context) => {
@@ -227,9 +241,10 @@ export function threadReports({ settings, harness }: ReportSources) {
 			const { taskId: task, first, last, reason, detail } = end;
 			const now = await known(context);
 			const thread = api.conversationId;
-			if (nameOf(now, thread) === undefined) return;
+			const name = nameOf(now, thread);
+			if (name === undefined) return;
 			await harness.value?.durable.commit(
-				(tx) => unanswered(tx, thread, conversationId(now.main), { task, first, last, reason, detail }),
+				(tx) => unanswered(tx, thread, conversationId(now.main), { name, task, first, last, reason, detail }),
 				context,
 			);
 		},
@@ -271,7 +286,7 @@ export function threadReports({ settings, harness }: ReportSources) {
 			if (failure === undefined) continue;
 			const { taskId: task, first, reason, detail } = failure;
 			if ((await h.snapshot(ThreadDoc, thread, context))?.failed?.task === task) continue;
-			failures.push({ thread, end: { task, first, reason, detail } });
+			failures.push({ thread, end: { name, task, first, reason, detail } });
 		}
 		const before = (await h.snapshot(CaughtUpDoc, context))?.done === true;
 		if (before && failures.length === 0) return;
@@ -304,12 +319,27 @@ export function threadReports({ settings, harness }: ReportSources) {
 /** Who tells of what was said in a thread. */
 const PROJECTS: InputAuthor = { kind: "plugin", plugin: projectsPlugin.name, name: "Projects" };
 
-type Runtime<I> = TaskRuntime<I, Phase, null, object>;
+/** `text` as a message of the plugin's that starts no turn: words with their sender, as the model reads every message. */
+function told(thread: ConversationId, text: string, now: number) {
+	const { content } = inputDraft(PROJECTS, text, []);
+	return {
+		type: "write",
+		entry: {
+			kind: HeardEntry.kind,
+			data: { thread: conversationKey(thread) },
+			model: [{ role: "user", content, timestamp: now }],
+		},
+	} as const;
+}
+
+type Runtime<I, S extends ReportPhase = Phase> = TaskRuntime<I, S, null, object>;
 
 const DONE = { status: "terminal", outcome: { status: "completed", result: null } } as const;
 
 /** How a run ended without an answer. */
 type Unanswered = {
+	/** The thread's name. */
+	readonly name: string;
 	readonly task: TaskId;
 	readonly first: EntryId | undefined;
 	readonly last: EntryId;

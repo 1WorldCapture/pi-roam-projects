@@ -1,8 +1,9 @@
-// What came into a thread's run, read off its entries, and the report the orchestrator gets of a run it didn't ask for.
-// No state: `reports.ts` says which runs, and brings the report.
+// What came into a thread's run, read off its entries, as the orchestrator is told it. No state: `reports.ts` says of which
+// runs, and brings it. The words of others stand in quotes that their own can't end, each message on a line of its own.
 
 import { inputAuthor, saidParts } from "@earendil-works/pi-roam/v1/harness";
 import type { EntryRecord } from "@earendil-works/pi-roam/v1/worker";
+import { oneLine, quoted } from "../shared/plain-text.ts";
 
 /** The longest quote of one message, and how many messages a report names: the thread itself has them whole. */
 const QUOTE_MAX = 400;
@@ -30,19 +31,19 @@ export function heardIn(entries: readonly EntryRecord[], questions: Readonly<Rec
 		switch (author.kind) {
 			case "conversation":
 				if (author.main === true) orchestrator = true;
-				else said.push(`Thread "${author.name}" wrote to it: ${words}`);
+				else said.push(`Thread ${quote(author.name)} wrote to it: ${words}`);
 				break;
 			case "subagent":
-				said.push(`Thread "${author.name}" reported to it: ${words}`);
+				said.push(`Thread ${quote(author.name)} reported to it: ${words}`);
 				break;
 			case "person":
-				said.push(`${author.name} wrote in it: ${words}`);
+				said.push(`A person, ${quote(author.name)}, wrote in it: ${words}`);
 				break;
 			case "agent":
-				said.push(`The agent of another session, "${author.name}", wrote to it: ${words}`);
+				said.push(`The agent of another session, ${quote(author.name)}, wrote to it: ${words}`);
 				break;
 			case "plugin":
-				said.push(`${author.name} told it: ${words}`);
+				said.push(`The plugin ${quote(author.name)} told it: ${words}`);
 				break;
 		}
 	}
@@ -58,16 +59,19 @@ export function saidLines(said: readonly string[]): string {
 	].join("\n");
 }
 
-/** The report of a run the orchestrator didn't ask for: what came in, then what `became` of it. */
-export function reportOf(said: readonly string[], became: string): string {
-	const came = said.length === 0 ? "It went on where its last run had stopped." : saidLines(said);
-	return `A run you didn't start. ${came}\n\n${became}`;
+/** What came into a run of thread `name` that the orchestrator didn't ask for, told before the thread's own report. */
+export function cameInto(name: string, said: readonly string[], stoppedByPerson = false): string {
+	return [
+		`Thread ${quote(name)} ran without you asking. What came in, in quotes (its report follows as its own message):`,
+		said.length === 0 ? "It went on where its last run had stopped." : saidLines(said),
+		...(stoppedByPerson ? ["A person stopped it before it answered."] : []),
+	].join("\n");
 }
 
 /** An answer's words, as a report says them. */
 export function answerWords(entry: EntryRecord | undefined): string {
 	const words = wordsOf(entry).trim();
-	return words === "" ? "It left no closing message." : `It answered:\n\n${words}`;
+	return words === "" ? "It left no closing message." : words;
 }
 
 /** How a request of the thread's ended, where `entry` says so. */
@@ -95,8 +99,8 @@ function settledLine(entry: EntryRecord, questions: Readonly<Record<string, stri
 
 /** The start of `text` on one line, in quotes. */
 export function quote(text: string): string {
-	const line = text.trim().replace(/\s+/g, " ");
-	return `"${line.length > QUOTE_MAX ? `${line.slice(0, QUOTE_MAX).trimEnd()}…` : line}"`;
+	const line = oneLine(text);
+	return quoted(line.length > QUOTE_MAX ? `${line.slice(0, QUOTE_MAX).trimEnd()}…` : line);
 }
 
 /** An entry's words: an input's without what Pi puts around them. */
