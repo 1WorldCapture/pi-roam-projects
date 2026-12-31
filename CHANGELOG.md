@@ -12,6 +12,13 @@ write to.
 - A thread at work that did nothing for ten minutes says so: "Working, quiet for 38 min". **Stop** beside it ends the run,
   as in the thread. The line above the composer and a thread's card say it too.
 
+### Changed
+
+- **A widget runs for you only once you opened it.** Its card shows it as a picture, now without the version bar. A custom
+  view shows a widget the same way until you press its tab or **Open**, also when it was changed since you last had it
+  open. A widget that draws only what it saved may look empty in its picture. Artifacts of other plugins' kinds show their
+  icon on the card and open with a press.
+
 ### Fixed
 
 - **The orchestrator now hears of everything its threads finish.** When you wrote in a thread, answered its question, or

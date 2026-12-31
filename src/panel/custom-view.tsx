@@ -1,9 +1,10 @@
 // A custom view: a tab of the panel that shows one artifact of the project, whole, with everything it can do. Pi Roam
 // draws it (`HostedView`), and says when the reader can't have it: deleted, moved away, or not theirs to see. Without
-// an artifact the tab says how to get one there.
+// an artifact the tab says how to get one there. What may act for the reader (`drawnAs`) waits until they opened it.
 
 import { Button, Input, Text } from "@earendil-works/elanor-react";
-import { matchesWords, type SessionId, type ThingId } from "@earendil-works/pi-roam/v1";
+import { type KindName, matchesWords, type SessionId, type ThingId } from "@earendil-works/pi-roam/v1";
+import { WidgetKind } from "@earendil-works/pi-roam/v1/html-widgets";
 import {
 	ErrorLine,
 	HostedView,
@@ -16,15 +17,19 @@ import {
 	useLocate,
 	useMessages,
 	useNames,
+	useThing,
 } from "@earendil-works/pi-roam/v1/web";
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
-import { type ComponentProps, useMemo, useState } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useMemo, useState } from "react";
 import type { View, ViewArtifact } from "../../contract.ts";
 import { messages } from "../../messages.ts";
 import { useAskPi } from "../chat/ask-pi.tsx";
 import styles from "../shared/projects.module.css";
+import { drawnAs, widgetOf } from "./artifact-kinds.ts";
+import { useOpenedVersions, usePressed } from "./opened.ts";
 import { useSeeShown } from "./seen.ts";
 import { useArtifacts } from "./use-artifacts.ts";
+import { WidgetPicture } from "./widget-picture.tsx";
 
 /** An artifact as the reader has it in the session: its row, or why there is none. */
 function useArtifact(session: SessionId, artifact: ViewArtifact | undefined) {
@@ -72,12 +77,90 @@ export function CustomView({
 				<Nothing onPick={onPick} session={session} state="gone" text={t("viewGoneText")} title={t("viewGone")} />
 			);
 		case "ready":
-			return <Shown key={view.artifact.thing} session={session} thing={view.artifact.thing} />;
+			return <Opened key={view.artifact.thing} kind={now.row.kind} session={session} thing={view.artifact.thing} />;
 	}
 }
 
+type ShownProps = { readonly session: SessionId; readonly thing: ThingId };
+
+/** The artifact's own view, for one that may act only once the reader opened it. */
+function Opened({ kind, ...props }: ShownProps & { readonly kind: KindName }) {
+	switch (drawnAs(kind)) {
+		case "plain":
+			return <Shown {...props} />;
+		case "widget":
+			return <OpenedWidget {...props} />;
+		case "other":
+			return <OpenedOther {...props} />;
+	}
+}
+
+const NEWEST = ["newest"] as const;
+
+/** A widget: live in the version the reader opened last, a picture in one written since. */
+function OpenedWidget(props: ShownProps) {
+	const { session, thing } = props;
+	const { t } = useMessages(messages);
+	const hold = useThing(WidgetKind, session, widgetOf(thing), NEWEST);
+	const newest = hold.kind === "ready" ? hold.held.data.newest.version : undefined;
+	const { pressed, press, used } = usePressed(session);
+	const { versions, keep } = useOpenedVersions(session);
+	// Once open it stays so while it shows: the reader sees it change, as in Pi's own view.
+	const [open, setOpen] = useState(false);
+	const opens = pressed[thing] === true || (newest !== undefined && versions[thing] === newest);
+	useEffect(() => {
+		if (newest === undefined || !(open || opens)) return;
+		setOpen(true);
+		keep(thing, newest);
+		if (pressed[thing] === true) used(thing);
+	}, [newest, open, opens, keep, used, pressed, thing]);
+	if (newest === undefined) return null;
+	if (open || opens) return <Shown {...props} />;
+	return (
+		<Closed onOpen={() => press(thing)} text={t(versions[thing] === undefined ? "viewUnopened" : "viewNew")}>
+			<WidgetPicture session={session} thing={thing} />
+		</Closed>
+	);
+}
+
+/** Another plugin's artifact, which has no version to go by: opened anew after each load of the page. */
+function OpenedOther(props: ShownProps) {
+	const { t } = useMessages(messages);
+	const { pressed, press } = usePressed(props.session);
+	return pressed[props.thing] === true ? (
+		<Shown {...props} />
+	) : (
+		<Closed onOpen={() => press(props.thing)} text={t("viewUnopened")} />
+	);
+}
+
+function Closed({
+	text,
+	onOpen,
+	children,
+}: {
+	readonly text: string;
+	readonly onOpen: () => void;
+	readonly children?: ReactNode;
+}) {
+	const { t } = useMessages(messages);
+	return (
+		<div className={styles.viewClosed} data-projects-view="closed">
+			<div aria-hidden className={styles.viewPicture} inert>
+				{children}
+			</div>
+			<div className={styles.viewOffer}>
+				<Text className={styles.hint}>{text}</Text>
+				<Button data-projects-view-open="" density="compact" hierarchy="secondary" onClick={onOpen}>
+					{t("viewOpen")}
+				</Button>
+			</div>
+		</div>
+	);
+}
+
 /** The artifact's own view. Where the reader is in it (its piece) is kept while the tab shows. */
-function Shown({ session, thing }: { readonly session: SessionId; readonly thing: ThingId }) {
+function Shown({ session, thing }: ShownProps) {
 	const [piece, setPiece] = useState<readonly string[]>([]);
 	useSeeShown(session, thing);
 	return (
