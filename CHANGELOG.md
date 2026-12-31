@@ -53,6 +53,7 @@ write to.
   `.env`, that an install or a build wouldn't make again. Files you haven't committed count also where your git settings
   hide them.
 - Each repository given by its GitHub address has a clone of its own.
+- A board's card shows what is drawn on it across the whole card, not small in a corner under its tools.
 
 ## [0.8.0]
 
