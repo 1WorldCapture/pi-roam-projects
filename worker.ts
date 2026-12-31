@@ -83,6 +83,13 @@ const REMOVE_WORKTREE = agentTool(ProjectKind.name, "remove-worktree");
 const UPDATE = agentTool(SubagentToolsKind.name, "update");
 const CONFIGURE = agentTool(SessionWorkspace.name, "configure");
 
+/** Pi's own tools that take a thing out of its place. */
+const TAKES_OUT: readonly string[] = [agentTool(Workspace.name, "remove"), agentTool(Workspace.name, "move")];
+
+const STAYS =
+	"projects: agents can't delete or move the project they work in: its instructions, memory and machines are the person's. " +
+	"If it should go, ask the person to delete it in this session's settings.";
+
 /** A location as Pi's tools take it: `null` back to where the main agent works, no machine the one it is on. */
 type AskedLocation = { readonly machine?: string } | null | undefined;
 
@@ -198,6 +205,13 @@ export default defineFacet((host) => {
 		});
 		// The project held last: the hook below is made once, as `neverWait`.
 		let held: ProjectId | undefined;
+		/** The project stays with its session, whatever its agents may do with other things there. */
+		const keepsProject = hook(ToolTask, {
+			beforeTool: async (call) =>
+				held !== undefined && TAKES_OUT.includes(call.name) && call.arguments.thing === held
+					? { block: STAYS }
+					: undefined,
+		});
 		/** A pull request a thread opens with the GitHub CLI is its output, whether or not it says so. */
 		const pullsOpened = hook(ToolTask, {
 			afterTool: async (call, result, api, context) => {
@@ -241,7 +255,7 @@ export default defineFacet((host) => {
 			return {
 				description:
 					"This session's project: the line each thread shows in the person's list, the project's files and shared memory, and worktrees for threads.",
-				hooks: [neverWait, onlyPlaces, pullsOpened, ...reports.hooks],
+				hooks: [neverWait, onlyPlaces, keepsProject, pullsOpened, ...reports.hooks],
 				tasks: reports.tasks,
 				effect: reports.catchUp,
 				tools: [

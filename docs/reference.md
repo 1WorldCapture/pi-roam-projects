@@ -128,6 +128,12 @@ Threads start only on the machines ticked here. A new project has only its own m
 ticked. Starting a thread on any other machine is refused. So is moving one there: agents can't, and a thread can't move
 itself. A thread that runs on such a machine already goes on there.
 
+This is a guard rail and not a lock. It holds for starting and moving threads with Pi's own tools. An agent with a shell can
+still reach whatever its machine can, over SSH for example, and people and agents with a role above the session can move
+what is in it. To keep agents off a machine, don't share it with the session's agents.
+
+Agents can't delete or move their own project. A person can, in the session's settings.
+
 The orchestrator is told the folder you chose on each machine, but another folder there isn't refused. Once you ticked
 machines yourself, it is also told how many open threads each has, and to start with the least busy one.
 
