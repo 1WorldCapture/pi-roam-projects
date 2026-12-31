@@ -4,6 +4,7 @@
 // script after such a wait: Pi counts only a finished one as news, and the list calls a thread without any quiet.
 import { callAnswer } from "@earendil-works/pi-roam/v1/testing";
 import type { Scripts } from "./models.ts";
+import { BATTERY, RIDGE_LOOP } from "./scene/boards.ts";
 
 export const PROJECT = "Waymark 2.0";
 export const OTHER_PROJECTS = ["Trail data cleanup", "Printed guide"];
@@ -53,13 +54,11 @@ export type Stage = {
 	/** Where the signs, the pictures and the stand-in `gh` are. */
 	readonly base: string;
 	readonly dashboard: string;
-	readonly trail: string;
-	readonly battery: string;
 	/** The second machine's id and where threads start on it; none: every thread runs here. */
 	readonly second?: { readonly machine: string; readonly folder: string };
 };
 
-export function scripts({ base, dashboard, trail, battery, second }: Stage): Scripts {
+export function scripts({ base, dashboard, second }: Stage): Scripts {
 	const project = `const project = Object.fromEntries(["note", "add_files", "show_artifact"].map((name) => [name, (args) => tools["benv__projects__project__" + name](args)]));`;
 	const code = (body: string) =>
 		callAnswer("codemode", {
@@ -68,6 +67,8 @@ const note = project.note;
 const until = async (sign) => { for (;;) try { if ((await tools.bash({ command: "while [ ! -e ${base}/" + sign + " ]; do sleep 0.1; done" })).exitCode === 0) return; } catch {} };
 ${body}`,
 		});
+	const drawn = (name: string, items: readonly object[]) =>
+		`{ const { board } = await tools.pi__canvas__board__make({ name: ${JSON.stringify(name)} }); await tools.pi__canvas__board__draw({ board, items: ${JSON.stringify(items)} }); }`;
 	const there = second === undefined ? "" : `, location: ${JSON.stringify(second)}`;
 	const start = (name: string, task: string, elsewhere = false) =>
 		`await tools.pi__subagents__tools__spawn({ name: ${JSON.stringify(name)}, task: ${JSON.stringify(task)}${elsewhere ? there : ""} });`;
@@ -106,7 +107,7 @@ await project.show_artifact({ artifact: widget });`,
 			code(`await note({ line: "Reading how the map is drawn", steps: ["Read how the map is drawn", "Save a region on the phone", "Resume a broken download", "Test in airplane mode", "Open a pull request"], done: 0 });
 await until("offline");`),
 			code(`await note({ line: "Regions save. Now resuming downloads", done: 2 });
-await tools.pi__html_widgets__widget__make({ name: "Ridge loop", html: ${JSON.stringify(trail)} });
+${drawn("Ridge loop", RIDGE_LOOP)}
 await until("end");`),
 			"Offline maps work.",
 		],
@@ -137,7 +138,7 @@ await until("landed"); await note({ line: "Two headers to choose from, day and n
 			code(`await note({ line: "Hour 1 of 8", steps: ["Replay an eight hour hike", "Compare it with 1.9", "Write down the numbers"], done: 0 });
 await until("offline");`),
 			code(`await note({ line: "Hour 3 of 8, 81% left. 1.9 had 77% here" });
-await tools.pi__html_widgets__widget__make({ name: "Battery", html: ${JSON.stringify(battery)} });
+${drawn("Battery", BATTERY)}
 await until("end");`),
 			"The battery test is done.",
 		],

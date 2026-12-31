@@ -249,8 +249,6 @@ it("plays the project", { timeout: 600_000 }, async () => {
 			scene.scripts({
 				base,
 				dashboard: await readFile(join(HERE, "scene", "dashboard.html"), "utf8"),
-				trail: await readFile(join(HERE, "scene", "trail.html"), "utf8"),
-				battery: await readFile(join(HERE, "scene", "battery.html"), "utf8"),
 				second: { machine: workshop, folder: second },
 			}),
 		);
