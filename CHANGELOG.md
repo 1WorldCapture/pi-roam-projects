@@ -3,6 +3,13 @@
 A project is a session whose agent, the orchestrator, gives work to threads: agents of their own that you can read and
 write to.
 
+## Unreleased
+
+### Fixed
+
+- A pull request keeps its last known state while GitHub can't be read. It turned to "status unknown", and its thread could
+  drop from **Ready for review** to **Idle** until the next good read.
+
 ## [0.9.0]
 
 ### Added

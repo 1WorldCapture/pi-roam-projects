@@ -93,7 +93,8 @@ thread has your machine's tools. The message a thread gets never carries the com
 Turn this off with **Follow up on pull requests**, behind the gear.
 
 Pull requests are read with the `gh` signed in on the machine Pi runs on. Without it, only the number shows. In the
-panel their state is at most a minute old. They are followed only while Pi is running.
+panel their state is at most a minute old; while GitHub can't be read, the last one known stays. They are followed only
+while Pi is running.
 
 ## Context
 

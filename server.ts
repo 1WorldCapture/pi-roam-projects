@@ -29,7 +29,7 @@ import {
 } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { projectsPlugin } from "./plugin.ts";
-import { newsOf, told } from "./src/pull-requests/news.ts";
+import { newsOf, type PullNow, told } from "./src/pull-requests/news.ts";
 import { readPulls } from "./src/pull-requests/pulls.ts";
 import { serveWatch } from "./src/pull-requests/watch.ts";
 import { sameFile, samePin } from "./src/shared/items.ts";
@@ -252,8 +252,7 @@ export default defineFacet((host) => {
 					if (open.length === 0) return [];
 					const now = await readPulls(open.map(([url]) => url));
 					const at = Date.now() as EpochMs;
-					const read = Object.fromEntries([...now].map(([url, { is }]) => [url, { is, at }]));
-					await pulls.update((before) => ({ ...before, ...read }), ctx);
+					await pulls.update((before) => ({ ...before, ...asked(before, now, at) }), ctx);
 					return open.flatMap(([url, before]) => {
 						const is = now.get(url);
 						return is === undefined ? [] : newsOf(url, before, is);
@@ -274,10 +273,10 @@ export default defineFacet((host) => {
 						return known === undefined || (known.is.state !== "merged" && now - known.at >= PULL_LASTS_MS);
 					});
 					if (due.length === 0) return null;
-					const read = [...(await readPulls(due))].map(([url, { is }]) => [url, { is, at: now }] as const);
+					const read = await readPulls(due);
 					await pulls.update((before) => {
 						const kept = Object.entries(before).filter(([url]) => named.has(url));
-						return { ...Object.fromEntries(kept), ...Object.fromEntries(read) };
+						return { ...Object.fromEntries(kept), ...asked(before, read, now) };
 					}, ctx);
 					return null;
 				},
@@ -340,6 +339,13 @@ export default defineFacet((host) => {
 		},
 	});
 });
+
+/** What was `read` at `at`; a read that failed says nothing new, so the state known before stays. */
+function asked(before: Pulls, read: ReadonlyMap<string, PullNow>, at: EpochMs): Pulls {
+	return Object.fromEntries(
+		[...read].map(([url, { is }]) => [url, { is: is.state === "unknown" ? (before[url]?.is ?? is) : is, at }]),
+	);
+}
 
 /** A new custom view's id. */
 function newViewId(): string {
