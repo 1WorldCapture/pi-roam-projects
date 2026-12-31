@@ -108,6 +108,7 @@ it("never takes one repository's clone for another whose address makes the same 
 	// Each finds its own again, however the address and the clone's origin are written.
 	const again = await makeWorktree(env, "git@github.com:Acme/films-cut.git", "two", context);
 	assert.ok(existsSync(join(again.folder, "other.txt")));
+	assert.equal(readdirSync(clones).length, 2, "none for other capitals");
 	for (const [n, origin] of [
 		"git@github.com:acme-films/cut.git",
 		"ssh://git@github.com/acme-films/cut.git",

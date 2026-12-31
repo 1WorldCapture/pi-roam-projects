@@ -24,12 +24,18 @@ origin() {
 repo=$1
 case "$1" in https://github.com/*|git@github.com:*)
 	slug=\${1#*github.com?}; slug=\${slug%.git}
-	repo="$HOME/.pi-projects/.clones/$(printf %s "$slug" | tr / -)"
-	# Another repository may have this folder: a-b/c and a/b-c make the same. Its clone is the one whose origin it is.
-	want=$(printf %s "$slug" | tr A-Z a-z) taken=$repo n=2
-	while [ -e "$repo" ] && [ "$(origin "$repo")" != "$want" ]; do repo="$taken-$n"; n=$((n + 1)); done
-	if [ ! -e "$repo" ]; then
-		mkdir -p "$HOME/.pi-projects/.clones"
+	clones="$HOME/.pi-projects/.clones"
+	# Its clone is the one whose origin it is, whatever its folder is called: an address may come in other capitals, and
+	# another repository may have the folder of this name, as a-b/c and a/b-c make the same.
+	want=$(printf %s "$slug" | tr A-Z a-z) repo=
+	for one in "$clones"/*; do
+		if [ "$(origin "$one")" = "$want" ]; then repo=$one; break; fi
+	done
+	if [ -z "$repo" ]; then
+		taken="$clones/$(printf %s "$slug" | tr / -)" n=2
+		repo=$taken
+		while [ -e "$repo" ]; do repo="$taken-$n"; n=$((n + 1)); done
+		mkdir -p "$clones"
 		git clone --quiet -- "$1" "$repo" >&2 || gh repo clone "$slug" "$repo" -- --quiet >&2
 	fi ;;
 esac
