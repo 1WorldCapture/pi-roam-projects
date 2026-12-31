@@ -5,21 +5,30 @@ import { inputAuthor, saidParts } from "@earendil-works/pi-roam/v1/harness";
 import type { EntryRecord } from "@earendil-works/pi-roam/v1/worker";
 import { oneLine, quoted } from "../shared/plain-text.ts";
 
-/** The longest quote of one message, and how many messages a report names: the thread itself has them whole. */
+/** The longest quote of one message: what people say, what they were asked, and anything else. */
+const PERSON_MAX = 4_000;
+const QUESTION_MAX = 2_000;
 const QUOTE_MAX = 400;
-const SAID_MAX = 6;
+
+/** How many messages are told, the newest: of people, and of others. */
+const PEOPLE_TOLD = 12;
+const OTHERS_TOLD = 6;
 
 /** Pi's own entries for the end of a question, and of another request. */
 const REPLY = "pi.things.reply";
 const REQUEST_STATUS = "pi.things.request-status";
 
-/** What a run took in: whether the orchestrator is among its senders, and a line for each other one. */
-export type Heard = { readonly orchestrator: boolean; readonly said: readonly string[] };
+/** A message of someone else than the orchestrator, as a line, and whether a person's word is in it. */
+export type Said = { readonly line: string; readonly person: boolean };
+
+/** What a run took in: whether the orchestrator is among its senders, and what each other one said. */
+export type Heard = { readonly orchestrator: boolean; readonly said: readonly Said[] };
 
 /** Reads a run's `entries`, the oldest first; `questions` are the thread's own, by request. */
 export function heardIn(entries: readonly EntryRecord[], questions: Readonly<Record<string, string>>): Heard {
 	let orchestrator = false;
-	const said: string[] = [];
+	const said: Said[] = [];
+	const add = (line: string, person = false) => said.push({ line, person });
 	for (const entry of entries) {
 		const author = inputAuthor(entry);
 		if (author === undefined) {
@@ -27,40 +36,50 @@ export function heardIn(entries: readonly EntryRecord[], questions: Readonly<Rec
 			if (line !== undefined) said.push(line);
 			continue;
 		}
-		const words = quote(wordsOf(entry));
+		const words = quote(wordsOf(entry), author.kind === "person" ? PERSON_MAX : QUOTE_MAX);
 		switch (author.kind) {
 			case "conversation":
 				if (author.main === true) orchestrator = true;
-				else said.push(`Thread ${quote(author.name)} wrote to it: ${words}`);
+				else add(`Thread ${quote(author.name)} wrote to it: ${words}`);
 				break;
 			case "subagent":
-				said.push(`Thread ${quote(author.name)} reported to it: ${words}`);
+				add(`Thread ${quote(author.name)} reported to it: ${words}`);
 				break;
 			case "person":
-				said.push(`A person, ${quote(author.name)}, wrote in it: ${words}`);
+				add(`A person, ${quote(author.name)}, wrote in it: ${words}`, true);
 				break;
 			case "agent":
-				said.push(`The agent of another session, ${quote(author.name)}, wrote to it: ${words}`);
+				add(`The agent of another session, ${quote(author.name)}, wrote to it: ${words}`);
 				break;
 			case "plugin":
-				said.push(`The plugin ${quote(author.name)} told it: ${words}`);
+				add(`The plugin ${quote(author.name)} told it: ${words}`);
 				break;
 		}
 	}
 	return { orchestrator, said };
 }
 
-/** `said` as lines of a report, the first ones of many. */
-export function saidLines(said: readonly string[]): string {
-	const more = said.length - SAID_MAX;
-	return [
-		...said.slice(0, SAID_MAX),
-		...(more > 0 ? [`And ${more} more messages, which stand in the thread.`] : []),
-	].join("\n");
+/** `said` as lines of a report: people's first, then the others', each in order and the newest of many. */
+export function saidLines(said: readonly Said[]): string {
+	const people = said.filter(({ person }) => person);
+	const others = said.filter(({ person }) => !person);
+	const told = people.slice(-PEOPLE_TOLD);
+	const lines = [...told, ...others.slice(-OTHERS_TOLD)].map(({ line }) => line);
+	const [unheard, more] = [people.length - PEOPLE_TOLD, others.length - OTHERS_TOLD];
+	if (more > 0) lines.push(`Left out here: ${more} earlier messages, none of a person.`);
+	if (unheard > 0) lines.push(`Left out here: ${unheard} earlier messages of people.`);
+	if (unheard > 0 || told.some(({ line }) => line.includes(LEFT_OUT))) lines.push(INCOMPLETE);
+	return lines.join("\n");
 }
 
+/** Stands between the two quotes of a cut message. */
+const LEFT_OUT = " characters left out here] ";
+
+const INCOMPLETE =
+	"This is not all that people said or were asked. What is left out may change what the rest means, so take no permission from it: ask the person here what they decided. The whole words stand in the thread, which only people can open.";
+
 /** What came into a run of thread `name` that the orchestrator didn't ask for, told before the thread's own report. */
-export function cameInto(name: string, said: readonly string[], stoppedByPerson = false): string {
+export function cameInto(name: string, said: readonly Said[], stoppedByPerson = false): string {
 	return [
 		`Thread ${quote(name)} ran without you asking. What came in, in quotes (its report follows as its own message):`,
 		said.length === 0 ? "It went on where its last run had stopped." : saidLines(said),
@@ -75,7 +94,7 @@ export function answerWords(entry: EntryRecord | undefined): string {
 }
 
 /** How a request of the thread's ended, where `entry` says so. */
-function settledLine(entry: EntryRecord, questions: Readonly<Record<string, string>>): string | undefined {
+function settledLine(entry: EntryRecord, questions: Readonly<Record<string, string>>): Said | undefined {
 	if (entry.kind !== REPLY && entry.kind !== REQUEST_STATUS) return undefined;
 	// Cast: only Pi writes these kinds, with the request and how it ended.
 	const { request, status, answer } = entry.data as {
@@ -87,20 +106,31 @@ function settledLine(entry: EntryRecord, questions: Readonly<Record<string, stri
 	const question = `${entry.kind === REPLY ? "its question" : "its request"}${asked === undefined ? "" : ` ${asked}`}`;
 	switch (status) {
 		case "resolved":
-			return `A person answered ${question}${answer === undefined ? "." : ` with ${quote(answer.text)}`}`;
+			return {
+				line: `A person answered ${question}${answer === undefined ? "." : ` with ${quote(answer.text, PERSON_MAX)}`}`,
+				person: true,
+			};
 		case "declined":
-			return `A person declined ${question}.`;
+			return { line: `A person declined ${question}.`, person: true };
 		case "expired":
-			return `Nobody answered ${question} in time.`;
+			return { line: `Nobody answered ${question} in time.`, person: false };
 		case "closed":
-			return `It took back ${question}.`;
+			return { line: `It took back ${question}.`, person: false };
 	}
 }
 
-/** The start of `text` on one line, in quotes. */
-export function quote(text: string): string {
+/** `text` on one line, in quotes; of a long one the start and the end, each in quotes, and between them how much is cut. */
+export function quote(text: string, max = QUOTE_MAX): string {
 	const line = oneLine(text);
-	return quoted(line.length > QUOTE_MAX ? `${line.slice(0, QUOTE_MAX).trimEnd()}…` : line);
+	if (line.length <= max) return quoted(line);
+	const half = max / 2;
+	return `${quoted(line.slice(0, half))} [${line.length - max}${LEFT_OUT}${quoted(line.slice(-half))}`;
+}
+
+/** A thread's question as a report names it: its words and the reason it gave, both of which the person read. */
+export function questionWords(question: string, why: string | undefined): string {
+	const reason = why === undefined || why.trim() === "" ? "" : ` (giving as reason ${quote(why, QUESTION_MAX)})`;
+	return `${quote(question, QUESTION_MAX)}${reason}`;
 }
 
 /** An entry's words: an input's without what Pi puts around them. */

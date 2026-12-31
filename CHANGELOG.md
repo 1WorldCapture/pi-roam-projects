@@ -25,7 +25,9 @@ write to.
   Its lines, and the names of files, artifacts and machines, are set apart from the text around them. New lines of memory,
   notes and steps keep to one line each.
 - What came into a thread that you or GitHub woke reaches the orchestrator as a message of its own, before the thread's
-  report. The report has only the thread's words, and the orchestrator is told never to take those for yours.
+  report. The report has only the thread's words, and the orchestrator is told never to take those for yours. Your words come
+  first and nearly always whole. Where some are left out, the message says so, and the orchestrator asks you instead of
+  taking them for a permission.
 - Agents can no longer delete or move the project they work in. Its instructions and memory went with it, for good.
 - A pull request counts once however its address is written, with one set of limits. One followed twice before is one again.
 - Pull requests are read a few at a time, however many a project has and however many people look.
