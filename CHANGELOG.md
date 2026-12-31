@@ -21,6 +21,8 @@ write to.
 - A thread that was never heard of after its start no longer shows as working for ever. After two minutes it says "No news
   since it started".
 - The Projects section no longer disappears for a moment each time you open another session or page.
+- A repository given by its GitHub address is never mistaken for another. `a-b/c` and `a/b-c` shared one clone, so the
+  second got the first one's code without a word.
 
 ## [0.8.0]
 
