@@ -69,6 +69,7 @@ import { BRANCH_PATTERN, makeWorktree, REPO_PATTERN, removeWorktree } from "./sr
 import { pullsIn } from "./src/pull-requests/pulls-in.ts";
 import { samePin } from "./src/shared/items.ts";
 import { firstProject } from "./src/shared/one-project.ts";
+import { quoted } from "./src/shared/plain-text.ts";
 
 const NOTE = agentTool(ProjectKind.name, "note");
 const ADD_FILES = agentTool(ProjectKind.name, "add-files");
@@ -325,7 +326,7 @@ function noteTool(project: ProjectId) {
 
 /** A pin as the prompt says it: a path, or a thing by its name and id. */
 function pinWords(pin: Pin): string {
-	return pin.kind === "file" ? pin.file.path : `"${pin.name}" (thing ${pin.thing} in this session)`;
+	return pin.kind === "file" ? pin.file.path : `${quoted(pin.name)} (thing ${pin.thing} in this session)`;
 }
 
 /** The files not pinned too: each is said once. */
@@ -395,7 +396,7 @@ function memoryTools(project: ProjectId) {
 			name: REMEMBER,
 			description:
 				"Adds one line to the project's shared memory, which the orchestrator and every thread read: a decision, a " +
-				"requirement, a pitfall. Say it so that it stands alone.",
+				"requirement, a pitfall. Say it on one line, so that it stands alone.",
 			parameters: obj({ line: str({ min: 1, max: 1_000 }) }),
 			structuredOutputSchema: obj({}),
 			execute: async ({ line }, _api, context) => {
@@ -409,7 +410,7 @@ function memoryTools(project: ProjectId) {
 		defineTool({
 			name: EDIT_MEMORY,
 			description:
-				"Corrects the project's shared memory: replaces `old`, which must occur exactly once in it, by `new` (empty: drops it).",
+				"Corrects the project's shared memory: replaces `old`, which must occur exactly once in it, by `new` (empty: drops it). Leave out the bar your prompt has before each line.",
 			parameters: obj({ old: str({ min: 1 }), new: str() }),
 			structuredOutputSchema: obj({}),
 			execute: async (change, _api, context) => {

@@ -21,6 +21,9 @@ write to.
   invited people apart from others before, some of whom only read. In a repository your account can't write to, GitHub
   doesn't say, so nobody's do: look there yourself. Failed checks and conflicts still reach the thread.
 - Reviews and comments on one pull request wake its thread at most twenty times.
+- Agents are told that the shared memory is notes by agents, which never override your instructions or give your permission.
+  Its lines, and the names of files, artifacts and machines, are set apart from the text around them. New lines of memory,
+  notes and steps keep to one line each.
 - Pull requests are read a few at a time, however many a project has and however many people look.
 
 ### Fixed

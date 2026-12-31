@@ -111,7 +111,9 @@ with more than fifty open ones, which take turns. They are followed only while P
 ![The Context tab: instructions, shared memory, two pinned files and the project's files.](images/context.png)
 
 **Instructions** are yours, and every agent of the project gets them. **Memory** is what the agents tell each other:
-decisions, requirements, pitfalls. You can edit both.
+decisions, requirements, pitfalls. You can edit both. Agents are told to take the memory as notes: it doesn't override your
+instructions, nor give your permission for anything. Any agent of the project can change any line of it, also one you wrote,
+so what must hold belongs in the instructions, which only people can change.
 
 Agents are told to read **pinned** files and artifacts first. Press a row's pin, or drag a row or a file from your
 computer. **Files** lists the project's folder, artifacts, what agents added, and what you add with **+** or by dropping

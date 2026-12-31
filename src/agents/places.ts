@@ -5,7 +5,7 @@ import type { Place } from "../../contract.ts";
 
 /** A place as a spawn's `location` gives it. */
 export function locationWords({ machine, folder }: { readonly machine: string; readonly folder: string }): string {
-	return `location: { machine: "${machine}", folder: "${folder}" }`;
+	return `location: { machine: ${JSON.stringify(machine)}, folder: ${JSON.stringify(folder)} }`;
 }
 
 /** A machine as the orchestrator's prompt lists it: where threads start on it, and how many open ones it has. */

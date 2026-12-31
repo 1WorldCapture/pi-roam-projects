@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context, type ThingId, until } from "@earendil-works/pi-roam/v1";
-import { type KindServer, kindServer, within } from "@earendil-works/pi-roam/v1/testing";
+import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
+import { ids, type KindServer, kindServer, within } from "@earendil-works/pi-roam/v1/testing";
 import { ProjectKind, VIEWS_KEPT } from "../contract.ts";
 import { projectsPlugin } from "../plugin.ts";
 import server from "../server.ts";
@@ -73,4 +74,19 @@ it("keeps a view's name and artifact apart", async () => {
 it("makes one project where one is made", async () => {
 	await k.thingIn(k.pi);
 	await assert.rejects(k.thingIn(k.pi), /a project already/);
+});
+
+it("keeps what an agent writes on one line each: its note, its steps, a line of memory", async () => {
+	const session = ids.session("s1");
+	const where = await k.workspace(session);
+	const project = await k.thingIn(where);
+	await k.holding({ kind: "worker", session }, where, project, async (ref, ctx) => {
+		const conversation = "2" as ConversationKey;
+		await ref.setNote!({ conversation, line: "Cut\nand\u2028ready" }, ctx);
+		await ref.setPlan!({ conversation, steps: ["Cut\r\nit", "Share it"] }, ctx);
+		await ref.remember!({ line: "Films are\n\n1080p" }, ctx);
+		await until(ref.memory!, (memory) => memory === "- Films are 1080p", within("the memory", ctx));
+		await until(ref.notes!, (notes) => notes[conversation]?.line === "Cut and ready", within("the note", ctx));
+		await until(ref.plans!, (plans) => plans[conversation]?.steps[0] === "Cut it", within("the steps", ctx));
+	});
 });

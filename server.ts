@@ -35,6 +35,7 @@ import { nextAsked, readPulls, wordOfWriter } from "./src/pull-requests/pulls.ts
 import { serveWatch } from "./src/pull-requests/watch.ts";
 import { sameFile, samePin } from "./src/shared/items.ts";
 import { projectIn } from "./src/shared/one-project.ts";
+import { oneLine } from "./src/shared/plain-text.ts";
 import { planned } from "./src/shared/plan.ts";
 
 /** How many threads' notes a project keeps, the newest: a long project's old ones go. */
@@ -171,7 +172,7 @@ export default defineFacet((host) => {
 				},
 				setNote: async ({ conversation, line, status }, ctx) => {
 					const at = Date.now() as EpochMs;
-					await notes.update((before) => newest({ ...before, [conversation]: { line, at } }), ctx);
+					await notes.update((before) => newest({ ...before, [conversation]: { line: oneLine(line), at } }), ctx);
 					await change(
 						conversation,
 						({ files, pulls }) => ({ files, pulls, ...(status === undefined ? {} : { status }) }),
@@ -183,7 +184,7 @@ export default defineFacet((host) => {
 					await plans.update((all) => {
 						// The newest thread last, so the oldest go first.
 						const { [conversation]: before, ...others } = all;
-						const next = planned(before, steps, done);
+						const next = planned(before, steps?.map(oneLine), done);
 						if (next === undefined) throw invalid("args", "projects: give `steps` before `done`");
 						return Object.fromEntries([...Object.entries(others), [conversation, next]].slice(-NOTES_KEPT));
 					}, ctx);
@@ -220,7 +221,7 @@ export default defineFacet((host) => {
 				remember: async ({ line }, ctx) => {
 					await memory.update((before) => {
 						const kept = before.trimEnd();
-						const after = `${kept}${kept === "" ? "" : "\n"}- ${line.trim()}`;
+						const after = `${kept}${kept === "" ? "" : "\n"}- ${oneLine(line)}`;
 						if (after.length > MEMORY_MAX) throw invalid("args", MEMORY_FULL);
 						return after;
 					}, ctx);
