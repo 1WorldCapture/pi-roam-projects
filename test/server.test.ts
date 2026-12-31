@@ -57,7 +57,7 @@ it("keeps a view's name and artifact apart", async () => {
 		await ref.setView!({ view, name: "Weekly" }, ctx);
 		await until(
 			ref.views!,
-			([one]) => one?.name === "Weekly" && one.artifact?.name === "Digest",
+			([one]) => one?.name === "Weekly" && one.artifact?.thing === project,
 			within("both", ctx),
 		);
 		await ref.setView!({ view, name: "" }, ctx);
@@ -67,6 +67,34 @@ it("keeps a view's name and artifact apart", async () => {
 		await assert.rejects(ref.setView!({ view, name: "Late" }, ctx));
 		for (let n = 0; n < VIEWS_KEPT; n++) await ref.addView!({}, ctx);
 		await assert.rejects(ref.addView!({}, ctx));
+	});
+});
+
+it("names an artifact by its own name, and only to those who may see it", async () => {
+	const ann = await k.person("Ann");
+	const vic = await k.person("Vic");
+	const project = await k.thingIn(k.pi);
+	await k.role(k.pi, project, { kind: "person", person: ann.person }, "editor");
+	await k.role(k.pi, project, { kind: "person", person: vic.person }, "viewer");
+	// Any thing will do for an artifact: the project itself is seen by both, the other by nobody.
+	const artifacts = [
+		{ thing: project as ThingId, name: "As it was called" },
+		{ thing: "01a2cc98-0000-7000-8000-000000000000" as ThingId, name: "Not theirs" },
+	];
+	await k.holding(ann, k.pi, project, async (ref, ctx) => {
+		for (const artifact of artifacts) {
+			const { view } = await ref.addView!({}, ctx);
+			await ref.setView!({ view, artifact }, ctx);
+			await ref.setPin!({ pin: { kind: "thing", ...artifact }, pinned: true }, ctx);
+		}
+	});
+	await k.holding(vic, k.pi, project, async (ref, ctx) => {
+		const views = await until(ref.views!, (all) => all.length === 2, within("the views", ctx));
+		const pins = await until(ref.pins!, (all) => all.length === 2, within("the pins", ctx));
+		const names = [...views.map(({ artifact }) => artifact?.name), ...pins.map((pin) => "name" in pin && pin.name)];
+		assert.notEqual(names[0], "As it was called");
+		assert.ok(names[0], "its own name now");
+		assert.deepEqual(names, [names[0], "", names[0], ""]);
 	});
 });
 

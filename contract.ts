@@ -106,7 +106,7 @@ export const VIEWS_KEPT = 12;
 /** A custom view's id: also its piece of the panel's address. */
 export const ViewId = str({ max: 8, pattern: "^[0-9a-f]{8}$" });
 
-/** The artifact a custom view shows, with its name when it was chosen: shown while the artifact can't be read. */
+/** The artifact a custom view shows. Read, `name` is the artifact's own, and empty for a reader who can't see it. */
 export const ViewArtifact = obj({ thing: ThingId, name: str({ max: 200 }) });
 export type ViewArtifact = Static<typeof ViewArtifact>;
 
@@ -156,7 +156,7 @@ export const ProjectFile = obj({ machine: MachineId, path: FilePath });
 /** A file or a folder added to the project (see `ProjectFile`). */
 export type ProjectFile = Static<typeof ProjectFile>;
 
-/** What is pinned: a file or folder, or a thing of the session with its name when it was pinned. */
+/** What is pinned: a file or folder, or a thing of the session, whose `name` reads as a `ViewArtifact`'s. */
 export const Pin = union([
 	obj({ kind: lit("file"), file: ProjectFile }),
 	obj({ kind: lit("thing"), thing: ThingId, name: str({ max: 200 }) }),

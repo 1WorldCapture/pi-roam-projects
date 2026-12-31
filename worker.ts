@@ -273,7 +273,10 @@ export default defineFacet((host) => {
 									places: placesNow().map((place) => placeLine(place, threadsOn(place.machine))),
 									own: own === null ? undefined : locationWords(own),
 									vm: placesNow().some(({ machine, vms }) => vms && machine === own?.machine),
-									pins: (read?.pins.value ?? []).map(pinWords),
+									pins: (read?.pins.value ?? [])
+										// One without a name is gone, or not these agents' to see.
+										.filter((pin) => pin.kind === "file" || pin.name !== "")
+										.map(pinWords),
 									files: unpinned(read?.files.value ?? [], read?.pins.value ?? []).map(({ path }) => path),
 								},
 								NAMES,

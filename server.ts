@@ -2,8 +2,8 @@
 // "listed" mark and the Selection the sidebar shows.
 // roam-test: keeps no state
 
-import { arr, bool, defineFacet, type EpochMs, forbidden, invalid, str } from "@earendil-works/pi-roam/v1";
-import { serveMarks, serveSelections, thingServer } from "@earendil-works/pi-roam/v1/server";
+import { arr, bool, callerKeyOf, defineFacet, type EpochMs, forbidden, invalid, str } from "@earendil-works/pi-roam/v1";
+import { Gives, serveMarks, serveSelections, thingServer } from "@earendil-works/pi-roam/v1/server";
 import {
 	FILES_KEPT,
 	GOAL_MAX,
@@ -105,7 +105,10 @@ export default defineFacet((host) => {
 			if ((await projectIn(workspace, ctx)) !== undefined)
 				throw forbidden("projects: this session is a project already", { message: messages.message("makeSecond") });
 		},
-		implement: ({ thing, self }) => {
+		implement: ({ thing, workspace, caller, self }) => {
+			// An artifact's name comes from the artifact, for a caller who may see it; for anyone else it is left empty.
+			const given = self.get(Gives, { workspace, callerKey: callerKeyOf(caller) }).answers;
+			const nameIn = (seen: typeof given.value, artifact: string) => seen[artifact]?.name.slice(0, 200) ?? "";
 			const goal = Goal.at(self, thing);
 			const notes = StoredNotes.at(self, thing);
 			const plans = StoredPlans.at(self, thing);
@@ -136,12 +139,22 @@ export default defineFacet((host) => {
 				memory: () => memory.value,
 				reacts: () => reacts.value,
 				places: () => places.value,
-				views: () => views.value,
+				views: () =>
+					self.derive([views.value, given], ([all, seen]) =>
+						all.map(({ artifact, ...view }) =>
+							artifact === undefined
+								? view
+								: { ...view, artifact: { ...artifact, name: nameIn(seen, artifact.thing) } },
+						),
+					),
 				goal: () => goal.value,
 				notes: () => notes.value,
 				plans: () => plans.value,
 				files: () => files.value,
-				pins: () => pins.value,
+				pins: () =>
+					self.derive([pins.value, given], ([all, seen]) =>
+						all.map((pin) => (pin.kind === "file" ? pin : { ...pin, name: nameIn(seen, pin.thing) })),
+					),
 				setGoal: async ({ goal: text }, ctx) => {
 					await goal.update(() => text, ctx);
 					return null;

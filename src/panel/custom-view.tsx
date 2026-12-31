@@ -44,11 +44,11 @@ function useArtifact(session: SessionId, artifact: ViewArtifact | undefined) {
 	return row?.letIn === true && !row.hidden ? { kind: "ready" as const, row } : { kind: "unavailable" as const };
 }
 
-/** What a view's tab is called: the name a person gave it, else its artifact's, now or as it was last known. */
+/** What a view's tab is called: the name a person gave it, else its artifact's, where the reader may see it. */
 export function useViewName(session: SessionId, { name, artifact }: View): string {
 	const { t } = useMessages(messages);
 	const now = useArtifact(session, artifact);
-	return name ?? (now.kind === "ready" ? now.row.name : artifact?.name) ?? t("customView");
+	return name ?? ((now.kind === "ready" ? now.row.name : artifact?.name) || t("customView"));
 }
 
 export function CustomView({

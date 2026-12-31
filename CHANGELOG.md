@@ -14,6 +14,7 @@ write to.
 
 ### Changed
 
+- A custom view of an artifact that is gone, or that you can't see, is called "Custom view" unless someone named the tab.
 - **A widget runs for you only once you opened it.** Its card shows it as a picture, now without the version bar. A custom
   view shows a widget the same way until you press its tab or **Open**, also when it was changed since you last had it
   open. A widget that draws only what it saved may look empty in its picture. Artifacts of other plugins' kinds show their
