@@ -11,10 +11,14 @@ export function quoted(text: string): string {
 	return JSON.stringify(oneLine(text));
 }
 
-/** The lines of `text` that say something, each after a bar: none can pass for a line of what stands around it. */
+/** The lines of `text` that say something, whatever ends one. */
+export function linesOf(text: string): string[] {
+	return text.split(/[\r\n\v\f\u0085\u2028\u2029]+/).flatMap((line) => (line.trim() === "" ? [] : [line.trimEnd()]));
+}
+
+/** The lines of `text`, each after a bar: none can pass for a line of what stands around it. */
 export function barred(text: string): string {
-	return text
-		.split(/[\r\n\v\f\u0085\u2028\u2029]+/)
-		.flatMap((line) => (line.trim() === "" ? [] : [`| ${line.trimEnd()}`]))
+	return linesOf(text)
+		.map((line) => `| ${line}`)
 		.join("\n");
 }

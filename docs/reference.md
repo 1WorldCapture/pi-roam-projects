@@ -107,7 +107,8 @@ Turn this off with **Follow up on pull requests**, behind the gear.
 Pull requests are read with the `gh` signed in on the machine Pi runs on. Everyone in the project sees what it reads, so it
 reads only those which that account wrote. Any other, one by a colleague say, or by another account on another machine, is
 a link with its number. So is every one without `gh`. In the panel their state is about a minute old, or older in a project
-with more than fifty open ones, which take turns. They are followed only while Pi is running.
+with more than fifty open ones, which take turns. While GitHub can't be read, the last one known stays. They are followed
+only while Pi is running.
 
 ## Context
 
@@ -126,9 +127,10 @@ Adding a file doesn't copy it, and removing it from the project leaves the file 
 
 ## Machines
 
-Threads start only on the machines ticked here. A new project has only its own machine ticked, and one always stays
-ticked. Starting a thread on any other machine is refused. So is moving one there: agents can't, and a thread can't move
-itself. A thread that runs on such a machine already goes on there.
+Threads start only on the machines ticked here. A new project has only its own machine ticked, and one that threads
+can start on always stays ticked: a machine removed from Pi doesn't count. Starting a thread on any other machine is
+refused. So is moving one there: agents can't, and a thread can't move itself. A thread that runs on such a machine
+already goes on there.
 
 This is a guard rail and not a lock. It holds for starting and moving threads with Pi's own tools. An agent with a shell can
 still reach whatever its machine can, over SSH for example, and people and agents with a role above the session can move
@@ -161,7 +163,16 @@ page. Documents and boards show at once.
 The orchestrator is told to give work to threads and stay free to talk. Calls that would make it wait for a thread are
 refused. Before the report of a run it didn't start, it is told who or what did. Threads are told to keep their line in the list current, and to ask you when only you can decide.
 
-The exact words are in [`src/agents/prompt.ts`](../src/agents/prompt.ts).
+Every agent starts with the project as it stands: your instructions, the whole shared memory, pins and files, each file
+with the name of its machine, and, for the orchestrator, the machines with how many open threads each has. That text then
+stays as it is, because a provider's prompt cache holds only what comes before the first change. When something changes,
+each agent is told just that with its next request, ahead of the message or the tool's result it is about to answer. Such
+news begins with a mark that only the agent's own prompt names, so other text it reads doesn't pass for it. Several
+changes while it rests are told at once, and nobody is woken for them. The conversation doesn't show this. After a
+compaction or a handoff an agent starts with the whole project again.
+
+The exact words are in [`src/agents/prompt.ts`](../src/agents/prompt.ts) and
+[`src/agents/changes.ts`](../src/agents/changes.ts).
 
 ## Tools for agents
 

@@ -4,9 +4,9 @@ import { it } from "node:test";
 import type { EpochMs, SessionId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import type { SubagentRow } from "@earendil-works/pi-roam/v1/sessions";
-import type { Place } from "../contract.ts";
-import { followsMain, machineNamed, notHere, notOwn, placeLine, threadNow } from "../src/agents/places.ts";
-import { projectPrompt, waitsForThread } from "../src/agents/prompt.ts";
+import type { Place, ProjectFile } from "../contract.ts";
+import { fileWords, followsMain, machineNamed, notHere, notOwn, threadNow } from "../src/agents/places.ts";
+import { type ProjectContext, projectPrompt, type Role, type ToolNames, waitsForThread } from "../src/agents/prompt.ts";
 import { pullNow } from "../src/pull-requests/pulls.ts";
 import { pullsIn } from "../src/pull-requests/pulls-in.ts";
 import { firstProject } from "../src/shared/one-project.ts";
@@ -59,6 +59,11 @@ const names = (group: "needs" | "failed" | "working" | "idle" | "resolved", quer
 		.get(group)!
 		.map(({ name }) => name);
 
+/** A project's section, its news marked `m1`. */
+const promptOf = (role: Role, context: ProjectContext, names: ToolNames) => projectPrompt(role, context, names, "m1");
+
+const WORKSHOP = { name: "workshop", at: "there", threads: 2 };
+
 it("groups threads by what they need", () => {
 	assert.deepEqual(names("needs"), ["Export comments"]);
 	assert.deepEqual(names("failed"), ["Write docs"]);
@@ -75,19 +80,19 @@ it("shows the question over the note, and searches both names and lines", () => 
 
 it("tells the two roles apart, and adds what a person gave the project only when there is some", () => {
 	const nothing = { instructions: " ", memory: "", places: [], own: undefined, vm: false, pins: [], files: [] };
-	assert.match(projectPrompt("orchestrator", nothing, tools), /you are its orchestrator/);
-	assert.doesNotMatch(projectPrompt("orchestrator", nothing, tools), /as a person wrote them|Pinned in|Also added/);
+	assert.match(promptOf("orchestrator", nothing, tools), /you are its orchestrator/);
+	assert.doesNotMatch(promptOf("orchestrator", nothing, tools), /as a person wrote them|Pinned in|Also added/);
 	const context = {
 		instructions: "Ship it",
 		memory: "- Use bun",
-		places: ["workshop"],
+		places: [WORKSHOP],
 		own: undefined,
 		vm: false,
-		pins: ["/w/brief.md"],
-		files: ["/w/a.png"],
+		pins: [{ id: "1", words: "/w/brief.md" }],
+		files: [{ id: "2", words: "/w/a.png" }],
 	};
 	assert.match(
-		projectPrompt("thread", context, tools),
+		promptOf("thread", context, tools),
 		/You are a thread[\s\S]*Ship it[\s\S]*- Use bun[\s\S]*Pinned[\s\S]*- \/w\/brief\.md[\s\S]*- \/w\/a\.png$/,
 	);
 });
@@ -168,7 +173,18 @@ it("keeps threads to the machines the person ticked, and says which", () => {
 	const workshop = { machine: "h", name: "workshop", folder: "/home/maya", vms: true } as Place;
 	assert.equal(notHere("h", [workshop]), undefined);
 	assert.match(notHere("mac", [workshop]) ?? "", /workshop: `location: \{ machine: "h", folder: "\/home\/maya" \}`/);
-	assert.match(placeLine(workshop, 2), /\(2 open threads\)/);
+});
+
+it("tells of a file with the name of its machine, and with its id where the name says too little", () => {
+	const names = new Map([
+		["d", "This device"],
+		["t1", "twin"],
+		["t2", "twin"],
+	]);
+	const words = (machine: string) => fileWords({ machine, path: "/w/a.png" } as ProjectFile, names);
+	assert.equal(words("d"), "/w/a.png (on This device)");
+	assert.equal(words("gone"), "/w/a.png (on machine gone)");
+	assert.notEqual(words("t1"), words("t2"));
 });
 
 it("finds a machine as Pi's spawn does: by id, else by a name only one has, as written", () => {
@@ -215,12 +231,12 @@ it("counts the project's own machine as the only one ticked until the person cha
 
 it("tells the orchestrator of an untouched project to stay on its own machine, and nobody else", () => {
 	const context = { instructions: "", memory: "", places: [], own: "location: home", vm: false, pins: [], files: [] };
-	const told = projectPrompt("orchestrator", context, tools);
+	const told = promptOf("orchestrator", context, tools);
 	assert.match(told, /only on this project's own machine[\s\S]*`location: home`[\s\S]*Machines tab/);
 	assert.doesNotMatch(told, /The person chose where threads run/);
-	assert.match(projectPrompt("orchestrator", { ...context, own: undefined }, tools), /works on no machine/);
-	assert.doesNotMatch(projectPrompt("thread", context, tools), /own machine/);
-	const ticked = projectPrompt("orchestrator", { ...context, places: ["workshop: x"] }, tools);
+	assert.match(promptOf("orchestrator", { ...context, own: undefined }, tools), /works on no machine/);
+	assert.doesNotMatch(promptOf("thread", context, tools), /own machine/);
+	const ticked = promptOf("orchestrator", { ...context, places: [WORKSHOP] }, tools);
 	assert.match(ticked, /The person chose where threads run/);
 	assert.doesNotMatch(ticked, /own machine/);
 });
@@ -229,17 +245,17 @@ it("tells only a thread on a machine with VMs to use one, and only the orchestra
 	const context = {
 		instructions: "",
 		memory: "",
-		places: ["workshop: x"],
+		places: [WORKSHOP],
 		own: "location: home",
 		vm: true,
 		pins: [],
 		files: [],
 	};
-	assert.match(projectPrompt("thread", context, tools), /boxery lease acquire[\s\S]*boxery new/);
-	assert.doesNotMatch(projectPrompt("thread", { ...context, vm: false }, tools), /boxery/);
-	assert.doesNotMatch(projectPrompt("thread", context, tools), /workshop/);
-	assert.match(projectPrompt("orchestrator", context, tools), /- workshop: x/);
-	assert.doesNotMatch(projectPrompt("orchestrator", context, tools), /boxery/);
+	assert.match(promptOf("thread", context, tools), /boxery lease acquire[\s\S]*boxery new/);
+	assert.doesNotMatch(promptOf("thread", { ...context, vm: false }, tools), /boxery/);
+	assert.doesNotMatch(promptOf("thread", context, tools), /workshop/);
+	assert.match(promptOf("orchestrator", context, tools), /- workshop: `there` \(2 open threads\)/);
+	assert.doesNotMatch(promptOf("orchestrator", context, tools), /boxery/);
 });
 
 it("takes the first project made, in whatever order they are listed", () => {

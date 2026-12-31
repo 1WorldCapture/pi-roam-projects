@@ -44,6 +44,7 @@ import { StopsDoc } from "@earendil-works/pi-roam/v1/worker/sessions";
 import { HeardEntry } from "../../contract.ts";
 import { projectsPlugin } from "../../plugin.ts";
 import { answerWords, cameInto, heardIn, questionWords, quote, saidLines } from "./heard.ts";
+import { PROJECTS } from "./told.ts";
 
 /** The tool that asks a person something. */
 const ASK = agentTool(Workspace.name, "ask");
@@ -315,9 +316,6 @@ export function threadReports({ settings, harness }: ReportSources) {
 
 	return { tasks: [Report, Note], hooks: [runs, questions], catchUp: effect };
 }
-
-/** Who tells of what was said in a thread. */
-const PROJECTS: InputAuthor = { kind: "plugin", plugin: projectsPlugin.name, name: "Projects" };
 
 /** `text` as a message of the plugin's that starts no turn: words with their sender, as the model reads every message. */
 function told(thread: ConversationId, text: string, now: number) {

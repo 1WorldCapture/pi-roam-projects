@@ -320,3 +320,10 @@ export const SessionItems = projectsPlugin.selection("session-items", {
  * report. The page shows nothing for it: the report's line leads to the thread, where it was said.
  */
 export const HeardEntry = projectsPlugin.entry<{ readonly thread: string }>("heard");
+
+/**
+ * Has the model read what changed in the project ahead of entry `before`, the newest one it hasn't answered yet
+ * (`src/agents/told.ts`); none where it takes such news out again. The page shows nothing for it: people see the project
+ * itself in the panel.
+ */
+export const ChangesEntry = projectsPlugin.entry<{ readonly before?: number }>("changes");

@@ -1,5 +1,8 @@
 // The project kind on the server: a person sets the goal; one thread's note leaves the others as they are.
 import assert from "node:assert/strict";
+import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context, type ThingId, until } from "@earendil-works/pi-roam/v1";
@@ -117,4 +120,50 @@ it("keeps what an agent writes on one line each: its note, its steps, a line of 
 		await until(ref.notes!, (notes) => notes[conversation]?.line === "Cut and ready", within("the note", ctx));
 		await until(ref.plans!, (plans) => plans[conversation]?.steps[0] === "Cut it", within("the steps", ctx));
 	});
+});
+
+it("keeps what it knows of a pull request while GitHub can't be read", async (t) => {
+	const bin = await mkdtemp(join(tmpdir(), "pi-projects-gh-"));
+	const path = process.env.PATH;
+	t.after(async () => {
+		process.env.PATH = path;
+		await rm(bin, { recursive: true, force: true });
+	});
+	const answers = (script: string) =>
+		writeFile(join(bin, "gh"), `#!/bin/sh\nif [ "$1" = api ]; then echo maya; exit; fi\n${script}\n`);
+	await answers(
+		`echo '{"state":"OPEN","title":"Export comments","author":{"login":"maya"},"statusCheckRollup":[{"conclusion":"SUCCESS"}]}'`,
+	);
+	await chmod(join(bin, "gh"), 0o755);
+	process.env.PATH = `${bin}${delimiter}${path}`;
+
+	const url = "https://github.com/acme/films/pull/7";
+	const other = "https://github.com/acme/films/pull/8";
+	const thing = await k.thingIn(k.pi);
+	const conversation = "2" as ConversationKey;
+	await k.host.root(async (ctx) => {
+		const project = await ctx.get(ProjectKind.contract, { workspace: k.pi, thing });
+		const open = { state: "open", checks: "passed", title: "Export comments" };
+		await project.addPulls!({ conversation, pulls: [url], opened: true }, ctx);
+		await project.pullNews!({}, ctx);
+		const before = await until(project.pulls!, (all) => all[url] !== undefined, within("its state", ctx));
+		assert.deepEqual(before[url]!.is, open);
+
+		// The watch's read fails, then the page's, a minute later; one never read says so.
+		await answers("exit 1");
+		await project.addPulls!({ conversation, pulls: [other], opened: true }, ctx);
+		await project.pullNews!({}, ctx);
+		const watched = await until(project.pulls!, (all) => all[other] !== undefined, within("the watch", ctx));
+		assert.deepEqual(watched[url]!.is, open);
+		assert.equal(watched[other]!.is.state, "unknown");
+		const now = Date.now();
+		t.mock.method(Date, "now", () => now + 120_000);
+		await project.refreshPulls!({}, ctx);
+		const shown = await until(project.pulls!, (all) => all[url]!.at >= now + 120_000, within("the page", ctx));
+		assert.deepEqual(shown[url]!.is, open);
+
+		await answers(`echo '{"state":"MERGED","title":"Export comments","author":{"login":"maya"}}'`);
+		await project.pullNews!({}, ctx);
+		await until(project.pulls!, (all) => all[url]!.is.state === "merged", within("the next good read", ctx));
+	}, context);
 });

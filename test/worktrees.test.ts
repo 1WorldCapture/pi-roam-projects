@@ -131,6 +131,25 @@ it("names the ignored files a removal would lose, but for what is installed or b
 	assert.equal(await removeWorktree(env, folder, context), repo);
 });
 
+it("gives branches whose names make the same folder one each", async () => {
+	const made = [];
+	for (const branch of ["threads/cut", "threads-cut", "threads-cut-2"])
+		made.push(await makeWorktree(env, repo, branch, context));
+	assert.deepEqual(
+		made.map(({ folder }) => [
+			folder.slice(join(base, "home/.pi-projects/films/").length),
+			git(folder, "branch", "--show-current"),
+		]),
+		[
+			["threads-cut", "threads/cut"],
+			["threads-cut-2", "threads-cut"],
+			["threads-cut-2-2", "threads-cut-2"],
+		],
+	);
+	assert.equal(await removeWorktree(env, made[1]!.folder, context), repo);
+	assert.ok(existsSync(made[0]!.folder), "the other stays");
+});
+
 it("clones a repository named by its address, once per machine", async () => {
 	mkdirSync(join(base, "home"));
 	// GitHub, for this test, is the repository next door.

@@ -42,7 +42,7 @@ import {
 import { messages } from "./messages.ts";
 import { projectsPlugin } from "./plugin.ts";
 import { outputsOnce, pullAddresses, watchedOnce } from "./src/pull-requests/address.ts";
-import { followed, MISSED_MAX, newsOf, newWords, told } from "./src/pull-requests/news.ts";
+import { followed, MISSED_MAX, newsOf, newWords, type PullNow, told } from "./src/pull-requests/news.ts";
 import { nextAsked, readPulls, wordOfWriter } from "./src/pull-requests/pulls.ts";
 import { serveWatch } from "./src/pull-requests/watch.ts";
 import { sameFile, samePin } from "./src/shared/items.ts";
@@ -306,8 +306,7 @@ export default defineFacet((host) => {
 						);
 					}
 					const at = Date.now() as EpochMs;
-					const read = Object.fromEntries([...now].map(([url, { is }]) => [url, { is, at }]));
-					await pulls.update((before) => ({ ...before, ...read }), ctx);
+					await pulls.update((before) => ({ ...before, ...asked(before, now, at) }), ctx);
 					const news = [...now].map(async ([url, is]) => {
 						const before = watch.value.value[url];
 						if (before === undefined) return [];
@@ -342,12 +341,10 @@ export default defineFacet((host) => {
 					if (due.length === 0) return null;
 					refreshing.add(thing);
 					try {
-						const read = [...(await readPulls(nextAsked(due, askedAt)))].map(
-							([url, { is }]) => [url, { is, at: now }] as const,
-						);
+						const read = await readPulls(nextAsked(due, askedAt));
 						await pulls.update((before) => {
 							const kept = Object.entries(before).filter(([url]) => named.has(url));
-							return { ...Object.fromEntries(kept), ...Object.fromEntries(read) };
+							return { ...Object.fromEntries(kept), ...asked(before, read, now) };
 						}, ctx);
 					} finally {
 						refreshing.delete(thing);
@@ -416,6 +413,13 @@ export default defineFacet((host) => {
 
 /** Whether a pull request is over: it is followed no more. */
 const isDone = (is: PullState | undefined) => is?.state === "merged" || is?.state === "closed";
+
+/** What was `read` at `at`; a read that failed says nothing new, so the state known before stays. */
+function asked(before: Pulls, read: ReadonlyMap<string, PullNow>, at: EpochMs): Pulls {
+	return Object.fromEntries(
+		[...read].map(([url, { is }]) => [url, { is: is.state === "unknown" ? (before[url]?.is ?? is) : is, at }]),
+	);
+}
 
 /** A new custom view's id. */
 function newViewId(): string {

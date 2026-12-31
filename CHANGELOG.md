@@ -3,6 +3,22 @@
 A project is a session whose agent, the orchestrator, gives work to threads: agents of their own that you can read and
 write to.
 
+## [0.9.1]
+
+### Fixed
+
+- **A change of the project no longer makes the provider read every agent's whole conversation again at full price (#4).**
+  One new line of shared memory, an added or pinned file, or one more open thread did that to all agents of the project,
+  the more costly the longer they had worked. Now an agent keeps what the provider has stored of its conversation (the
+  prompt cache), and gets just what changed with its next request. Conversations you have already are read in full one
+  last time, at their next request after this update.
+- Agents are told which machine each file and pinned file is on. The same path on two machines read as one file twice.
+- A pull request keeps its last known state while GitHub can't be read. It turned to "status unknown", and its thread could
+  drop from **Ready for review** to **Idle** until the next good read.
+- Pull requests are followed in every project. Beyond 50 projects, those quiet the longest were left out.
+- The last ticked machine threads can start on can't be unticked any more when another ticked one was removed from Pi.
+- Threads on branches such as `a/b` and `a-b` each get a worktree. Both wanted the same folder, so the second failed.
+
 ## [0.9.0]
 
 ### Security
