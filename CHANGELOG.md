@@ -16,6 +16,11 @@ write to.
 
 - A pull request shows its title, state and checks only when the account signed in to `gh` where Pi runs wrote it. Any other
   that a thread names stays a link with its number. Known states are read afresh once after the update.
+- Threads follow only pull requests the account signed in to `gh` wrote. Those they follow already go on if they are.
+- Reviews and comments wake a thread only from people who can write to the repository, as GitHub says. It told members and
+  invited people apart from others before, some of whom only read. In a repository your account can't write to, GitHub
+  doesn't say, so nobody's do: look there yourself. Failed checks and conflicts still reach the thread.
+- Reviews and comments on one pull request wake its thread at most twenty times.
 - Pull requests are read a few at a time, however many a project has and however many people look.
 
 ### Fixed

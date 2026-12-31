@@ -128,9 +128,16 @@ it("names up to two pull requests of a state and counts more", () => {
 	);
 });
 
-it("finds the pull request gh opened, and no other address", () => {
+it("finds the pull request gh opened, where a command ran it", () => {
 	const answer = { output: [{ type: "text", text: `Creating…\n${url(12)}\nsee ${url(9)}/files` }] };
-	assert.deepEqual(pullsIn("bash", { command: "git push && gh pr create --fill" }, answer), [url(12), url(9)]);
+	for (const command of [
+		"git push && gh pr create --fill",
+		"cat > body.md <<'EOF'\nIt doesn't wait.\nEOF\nGH_TOKEN=x timeout 60 gh pr create --title 'Export' --body-file body.md",
+		'url="$(gh pr create --title "Export")"; echo "Opened $url"',
+	])
+		assert.deepEqual(pullsIn("bash", { command }, answer), [url(12)], command);
+	for (const command of ['grep -rn "gh pr create" docs', "git log --grep 'gh pr create'"])
+		assert.deepEqual(pullsIn("bash", { command }, answer), [], command);
 	assert.deepEqual(pullsIn("bash", { command: "gh pr list" }, answer), []);
 	assert.deepEqual(pullsIn("read", { command: "gh pr create" }, answer), []);
 });

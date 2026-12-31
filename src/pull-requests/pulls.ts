@@ -57,7 +57,7 @@ const UNKNOWN: PullNow = {
 	is: { state: "unknown", checks: "none", title: "" },
 	head: "",
 	conflict: false,
-	said: undefined,
+	words: [],
 };
 
 /** `gh`'s answer, read for `reader`, who is signed in there: nothing of a pull request someone else wrote. */
@@ -88,7 +88,7 @@ export function pullNow(text: string, reader: string): PullNow {
 		is,
 		head: typeof headRefOid === "string" ? headRefOid : "",
 		conflict: mergeable === "CONFLICTING",
-		said: newestWord(loginOf(author), [...listOf(comments), ...listOf(reviews)]),
+		words: newestWords(reader, [...listOf(comments), ...listOf(reviews)]),
 	};
 }
 
@@ -99,22 +99,56 @@ type Word = {
 	readonly submittedAt?: unknown;
 };
 
-/** Who may write to a repository, as GitHub says how someone belongs to it. */
-const TRUSTED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
+/** Who may be able to write to a repository, as GitHub says how someone belongs to it; some of them only read it. */
+const BELONGS = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
 
 /**
- * The newest review or comment by someone trusted who isn't the pull request's author: threads answer there as that
- * author, and must not wake themselves.
+ * The newest review or comment of each who belongs to the repository, the newest first; none of the pull request's
+ * author: threads answer there as that author, and must not wake themselves.
  */
-function newestWord(author: string, words: readonly Word[]): PullNow["said"] {
-	return words
+function newestWords(author: string, words: readonly Word[]): PullNow["words"] {
+	const all = words
 		.flatMap((word) => {
 			const by = loginOf(word.author);
 			const at = word.submittedAt ?? word.createdAt;
 			if (typeof at !== "string" || by === "" || by === author) return [];
-			return TRUSTED.has(String(word.authorAssociation)) ? [{ at, by }] : [];
+			return BELONGS.has(String(word.authorAssociation)) ? [{ at, by }] : [];
 		})
-		.sort((a, b) => b.at.localeCompare(a.at))[0];
+		.sort((a, b) => b.at.localeCompare(a.at));
+	return all.filter(({ by }, index) => all.findIndex((one) => one.by === by) === index);
+}
+
+/** How many of those who wrote are asked about for one piece of news, and how long GitHub's answer holds. */
+const WRITERS_ASKED = 5;
+const MAY_WRITE_MS = 600_000;
+const mayWrite = new Map<string, { readonly may: boolean; readonly until: number }>();
+
+/**
+ * The newest of `words` on the pull request at `url` by someone who can write to its repository. GitHub tells that only
+ * someone who can write there too, so there is none in a repository where the reader can't.
+ */
+export async function wordOfWriter(
+	url: string,
+	words: PullNow["words"],
+): Promise<PullNow["words"][number] | undefined> {
+	const [owner, repository] = new URL(url).pathname.split("/").slice(1);
+	for (const word of words.slice(0, WRITERS_ASKED)) {
+		const path = `repos/${owner}/${repository}/collaborators/${encodeURIComponent(word.by)}/permission`;
+		const known = mayWrite.get(path);
+		let may = known?.may;
+		if (known === undefined || known.until < Date.now()) {
+			const answer = await gh(["api", "--hostname", "github.com", path, "--jq", ".permission"]);
+			may = answer !== undefined && ["admin", "write"].includes(answer.trim());
+			mayWrite.delete(path);
+			mayWrite.set(path, { may, until: Date.now() + MAY_WRITE_MS });
+			for (const oldest of mayWrite.keys()) {
+				if (mayWrite.size <= 1_000) break;
+				mayWrite.delete(oldest);
+			}
+		}
+		if (may === true) return word;
+	}
+	return undefined;
 }
 
 function listOf(value: unknown): readonly Word[] {

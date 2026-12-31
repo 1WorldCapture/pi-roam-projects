@@ -123,7 +123,7 @@ export const Watched = obj({
 	failed: str(),
 	conflict: str(),
 	said: str(),
-	/** How often failed checks and conflicts woke the thread. */
+	/** How often failed checks and conflicts woke the thread; how often words did is the server's own value. */
 	wakes: int({ min: 0 }),
 });
 export type Watched = Static<typeof Watched>;

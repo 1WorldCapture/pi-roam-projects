@@ -1,6 +1,6 @@
 // What happens on GitHub to the pull requests threads opened, brought to the thread that opened each: failed checks, a
-// conflict with the base branch, a review or comment by someone who may write to the repository. Asked for every two
-// minutes on the server, whether or not a page is open.
+// conflict with the base branch, a review or comment by someone who can write to the repository. Only of those the account
+// signed in to `gh` wrote. Asked for every two minutes on the server, whether or not a page is open.
 //
 // A message never carries what someone wrote on GitHub, only that they did: anyone may comment on a public repository,
 // and a thread has the machine's tools.

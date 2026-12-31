@@ -2,7 +2,7 @@
 // "listed" mark and the Selection the sidebar shows.
 // roam-test: keeps no state
 
-import { arr, bool, defineFacet, type EpochMs, forbidden, invalid, str } from "@earendil-works/pi-roam/v1";
+import { arr, bool, defineFacet, type EpochMs, forbidden, int, invalid, map, str } from "@earendil-works/pi-roam/v1";
 import { serveMarks, serveSelections, thingServer } from "@earendil-works/pi-roam/v1/server";
 import {
 	FILES_KEPT,
@@ -29,8 +29,8 @@ import {
 } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { projectsPlugin } from "./plugin.ts";
-import { newsOf, told } from "./src/pull-requests/news.ts";
-import { nextAsked, readPulls } from "./src/pull-requests/pulls.ts";
+import { newsOf, newWords, told } from "./src/pull-requests/news.ts";
+import { nextAsked, readPulls, wordOfWriter } from "./src/pull-requests/pulls.ts";
 import { serveWatch } from "./src/pull-requests/watch.ts";
 import { sameFile, samePin } from "./src/shared/items.ts";
 import { projectIn } from "./src/shared/one-project.ts";
@@ -74,6 +74,9 @@ const Views = projectsPlugin.thingValue(ProjectKind, "views", { version: 1, sche
 
 const StoredWatch = projectsPlugin.thingValue(ProjectKind, "watch", { version: 1, schema: Watch, empty: {} });
 
+/** How often reviews and comments woke a thread, by the pull request's address. */
+const Heard = projectsPlugin.thingValue(ProjectKind, "heard-words", { version: 1, schema: map(int()), empty: {} });
+
 /** How many opened pull requests a project watches, the newest. */
 const WATCHED_KEPT = 200;
 
@@ -104,6 +107,7 @@ export default defineFacet((host) => {
 			Memory,
 			Reacts,
 			StoredWatch,
+			Heard,
 			Places,
 			Views,
 		],
@@ -125,6 +129,7 @@ export default defineFacet((host) => {
 			const places = Places.at(self, thing);
 			const views = Views.at(self, thing);
 			const watch = StoredWatch.at(self, thing);
+			const heard = Heard.at(self, thing);
 			/** When a pull request was last asked for. */
 			const askedAt = (url: string) => pulls.value.value[url]?.at ?? 0;
 			/** Changes one thread's outputs. */
@@ -263,12 +268,22 @@ export default defineFacet((host) => {
 					const at = Date.now() as EpochMs;
 					const read = Object.fromEntries([...now].map(([url, { is }]) => [url, { is, at }]));
 					await pulls.update((before) => ({ ...before, ...read }), ctx);
-					return [...now].flatMap(([url, is]) => {
+					const news = [...now].map(async ([url, is]) => {
 						const before = watch.value.value[url];
-						return before === undefined ? [] : newsOf(url, before, is);
+						if (before === undefined) return [];
+						const count = heard.value.value[url] ?? 0;
+						const said = await wordOfWriter(url, newWords(before, is, count));
+						return newsOf(url, before, is, said, count);
 					});
+					return (await Promise.all(news)).flat();
 				},
 				newsTold: async ({ news }, ctx) => {
+					const { url, kind, wake } = news;
+					if (kind === "said")
+						await heard.update((before) => {
+							const watched = Object.entries(before).filter(([one]) => watch.value.value[one] !== undefined);
+							return { ...Object.fromEntries(watched), [url]: wake ?? 1 };
+						}, ctx);
 					await watch.update((before) => {
 						const watched = before[news.url];
 						return watched === undefined ? before : { ...before, [news.url]: told(watched, news) };

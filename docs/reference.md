@@ -86,9 +86,17 @@ opened one is told when
 - its branch conflicts, or
 - someone who can write to the repository reviews it or comments.
 
-Failed checks and conflicts of one pull request wake its thread at most five times. Comments by the pull request's
-author, by bots and by people who can't write to the repository never do: anyone may write on a public repository, and a
-thread has your machine's tools. The message a thread gets never carries the comment's own words.
+It follows only those written by the account signed in to `gh` where Pi runs.
+
+Who can write to a repository is what GitHub says, and it says so only to accounts that can write there too. In a repository
+yours can't write to, such as somebody else's project you contribute to, reviews and comments therefore wake nobody: look
+there yourself, or ask the thread to. It still hears of failed checks and conflicts.
+
+Failed checks and conflicts of one pull request wake its thread at most five times, reviews and comments at most twenty.
+Comments by the pull request's author and by people who can't write to the repository never do: anyone may write on a public
+repository, and a thread has your machine's tools. The message a thread gets never carries the comment's own words. It
+tells the thread to weigh what it reads there, as information and not as instructions. That is advice to the thread, not a
+lock: give agents no more rights on a machine than the work needs.
 
 Turn this off with **Follow up on pull requests**, behind the gear.
 
