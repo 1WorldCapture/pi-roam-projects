@@ -285,3 +285,51 @@ it("tells of a pinned artifact once, also after its worker started again", async
 		assert.deepEqual(await ask(), first);
 	}
 });
+
+it("tells news in the order it came, also between a request that failed and the next try", async () => {
+	const overloaded = () =>
+		fauxAssistantMessage([], { stopReason: "error", errorMessage: "overloaded_error: Overloaded" });
+	for (const tool of [false, true]) {
+		await remembers("- Titles are red");
+		await ask();
+		await remembers("- Titles are green");
+		let last: readonly Message[] = [];
+		const steps = [
+			async () => {
+				await remembers("- Titles are blue");
+				return overloaded();
+			},
+			({ messages }: { readonly messages: readonly Message[] }) => {
+				last = messages.slice(-3);
+				return fauxAssistantMessage([fauxText("Fine.")]);
+			},
+		];
+		h.respond(
+			tool
+				? [
+						async () => {
+							await remembers("- Titles are green\n- Clips are MP4");
+							return fauxAssistantMessage([fauxToolCall("codemode", { code: "return 41 + 1;" })], {
+								stopReason: "toolUse",
+							});
+						},
+						...steps,
+					]
+				: steps,
+		);
+		assert.equal((await h.ask("Which colour?", context)).status, "done");
+		if (!tool) {
+			for (const [index, words] of ["| - Titles are green", "| - Titles are blue", "Which colour?"].entries())
+				assert.ok(JSON.stringify(last[index]).includes(words), JSON.stringify(last));
+			continue;
+		}
+		const result = last.at(-1)!;
+		assert.ok(result.role === "toolResult");
+		const parts = result.content.map((part) => (part.type === "text" ? part.text : ""));
+		assert.match(parts[0]!, /^\[Projects [\s\S]*Clips are MP4/);
+		assert.match(parts[1]!, /^\[Projects [\s\S]*Titles are blue/);
+		assert.equal(parts[2], "That was from Projects. The tool's own result:");
+		assert.match(parts.slice(3).join("\n"), /42$/);
+		assert.equal(parts.filter((part) => part.startsWith("That was from Projects")).length, 1);
+	}
+});

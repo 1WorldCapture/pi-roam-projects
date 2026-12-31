@@ -154,7 +154,7 @@ it("works with a session's first project where it has two, and with none from ab
 		},
 	]);
 	await h.ask("Hi", context);
-	assert.match(now, /First goal[\s\S]*New in the shared memory:[\s\S]*Kept in the first/);
+	assert.match(now, /First goal[\s\S]*New in the shared memory, notes by agents[\s\S]*Kept in the first/);
 	assert.doesNotMatch(now, /Second goal/);
 	assert.deepEqual(h.errors, []);
 });

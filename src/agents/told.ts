@@ -96,7 +96,7 @@ export async function toldSection(
 			const at = view.contributions.findLastIndex((messages) => messages.some(({ role }) => role !== "system"));
 			const newest = view.entries[at];
 			if (text !== undefined && newest !== undefined) {
-				const messages = withNews(view.contributions[at]!, `${newsMark(told.mark)} ${text}`);
+				const messages = withNews(view.contributions[at]!, told.mark, text);
 				await harness.durable.commit(async (tx) => {
 					const { id } = await tx.appendEntry(ChangesEntry, conversationId, {
 						data: { before: newest.id },
@@ -164,19 +164,34 @@ function newsIn({ entries, contributions }: ContextView, mark: string) {
 	});
 }
 
-/** `messages` with news ahead: as a message of its own, but inside a tool's result, which must follow its call. */
-function withNews(messages: readonly Message[], text: string): Message[] {
+/**
+ * `messages` with news ahead: as a message of its own, but inside a tool's result, which must follow its call. Behind news
+ * that stands there already, as when a request failed and the project changed before the next try: the last read holds.
+ */
+function withNews(messages: readonly Message[], mark: string, text: string): Message[] {
+	const said = `${newsMark(mark)} ${text}`;
 	const [first, ...rest] = messages;
 	if (first?.role === "toolResult") {
-		const news = { type: "text", text: `${text}\n\n${RESULT}` } as const;
-		return [{ ...first, content: [news, ...first.content] }, ...rest];
+		const { news, result } = partsOf(first.content, mark);
+		const parts = [...news, { type: "text", text: said } as const, { type: "text", text: RESULT } as const];
+		return [{ ...first, content: [...parts, ...result] }, ...rest];
 	}
-	const { content } = inputDraft(PROJECTS, text, []);
-	return [{ role: "user", content, timestamp: Date.now() }, ...messages];
+	const { content } = inputDraft(PROJECTS, said, []);
+	const own = messages.findIndex((message) => !isNews(message, mark));
+	const old = own === -1 ? messages.length : own;
+	return [...messages.slice(0, old), { role: "user", content, timestamp: Date.now() }, ...messages.slice(old)];
 }
 
 /** What parts the news from the result after it. */
 const RESULT = "That was from Projects. The tool's own result:";
+
+/** The news ahead of a tool's result, and the result itself. */
+function partsOf<P extends { readonly type: string; readonly text?: string }>(content: readonly P[], mark: string) {
+	const own = content.findIndex((part) => !isNewsPart(part, mark));
+	const count = own === -1 ? content.length : own;
+	const rest = content.slice(count);
+	return { news: content.slice(0, count), result: count > 0 && rest[0]?.text === RESULT ? rest.slice(1) : rest };
+}
 
 const isNewsPart = (part: { readonly type: string; readonly text?: string }, mark: string) =>
 	part.text?.startsWith(newsMark(mark)) === true;
@@ -193,7 +208,7 @@ function withoutNews(messages: readonly Message[], mark: string): Message[] {
 	return messages.flatMap((message) => {
 		if (!isNews(message, mark)) return [message];
 		if (message.role !== "toolResult") return [];
-		return [{ ...message, content: message.content.filter((part) => !isNewsPart(part, mark)) }];
+		return [{ ...message, content: partsOf(message.content, mark).result }];
 	});
 }
 

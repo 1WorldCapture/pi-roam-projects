@@ -117,7 +117,7 @@ it("keeps what every provider has cached while the project changes, and tells ea
 	assert.match(told, /New in the shared memory, notes by agents[^:]*:\\n\| - Export clips as MP4/);
 	assert.match(
 		told,
-		/Taken out of the shared memory:\\n\| - NO LONGER TRUE: Titles are red\\nNew in the shared memory, notes by agents[^:]*:\\n\| - Titles are blue/,
+		/Taken out of the shared memory[^:]*:[^:]*:\\n\| - NO LONGER IN THE MEMORY: Titles are red\\nNew in the shared memory, notes by agents[^:]*:\\n\| - Titles are blue/,
 	);
 	assert.match(told, /Added to the project's files:\\n- \/films\/brief\.md \(on This device\)/);
 	assert.doesNotMatch(told, /Open threads now/, "only the orchestrator starts threads");

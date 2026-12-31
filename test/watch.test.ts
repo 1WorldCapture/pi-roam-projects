@@ -17,7 +17,10 @@ const PROJECTS = 51;
 it("follows the pull requests of projects beyond a list's first page", async (t) => {
 	const bin = await mkdtemp(join(tmpdir(), "pi-projects-gh-"));
 	const path = process.env.PATH;
-	await writeFile(join(bin, "gh"), `#!/bin/sh\necho '{"state":"OPEN","title":"Export comments"}'\n`);
+	await writeFile(
+		join(bin, "gh"),
+		`#!/bin/sh\nif [ "$1" = api ]; then echo maya; exit; fi\necho '{"state":"OPEN","title":"Export comments","author":{"login":"maya"}}'\n`,
+	);
 	await chmod(join(bin, "gh"), 0o755);
 	process.env.PATH = `${bin}${delimiter}${path}`;
 	process.env.BENV_PROJECTS_WATCH_MS = "500";

@@ -254,9 +254,11 @@ it("lets a long question be declined at once, and answered once it was shown", a
 	await browser.click(`${row} [type="submit"]`);
 	await browser.wait(`${ROW("Check narrow terminals")} === undefined`);
 	const other = await inRow("Export review comments");
-	await browser.evaluate(
-		`[...document.querySelectorAll('${other} form button')].find((e) => e.type === "button").click()`,
-	);
+	// The form takes nothing while it reads the question again.
+	const decline = `[...document.querySelectorAll('${other} form button')].find((e) => e.type === "button" && !e.disabled)`;
+	await browser.wait(`${decline} !== undefined`);
+	await browser.evaluate(`${decline}.setAttribute("data-decline", "")`);
+	await browser.click("[data-decline]");
 	await browser.wait(`${ROW("Export review comments")} === undefined`);
 });
 
