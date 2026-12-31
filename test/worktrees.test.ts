@@ -69,6 +69,8 @@ it("removes a worktree only once its work is committed, and never another folder
 	const { folder } = await makeWorktree(env, repo, "cut", context);
 	writeFileSync(join(folder, "c.txt"), "three\n");
 	await assert.rejects(removeWorktree(env, folder, context), /untracked|modified/);
+	git(repo, "config", "status.showUntrackedFiles", "no");
+	await assert.rejects(removeWorktree(env, folder, context), /untracked|modified/, "also where git doesn't show them");
 	git(folder, "add", ".");
 	git(folder, "commit", "-qm", "three");
 	assert.equal(await removeWorktree(env, folder, context), repo, "back to the repository");

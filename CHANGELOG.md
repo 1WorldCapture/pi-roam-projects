@@ -41,6 +41,7 @@ write to.
   ones no longer count. One that can't be read for about two hours is followed no more.
 - Removing a thread's worktree is refused while it holds ignored files, such as `.env`, that an install or a build wouldn't
   make again, and for any folder but a worktree this plugin made, whichever way its path is written.
+- Removing a worktree counts untracked files as uncommitted work also where your git settings hide them.
 - Agents whose Bash is switched off can't make or remove worktrees either.
 - **The orchestrator now hears of everything its threads finish.** When you wrote in a thread, answered its question, or
   GitHub had news of its pull request, the thread did the work and the orchestrator never learned of it. Each finished

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import type { Place } from "../contract.ts";
-import { placeLine } from "../src/agents/places.ts";
+import { locationWords, placeLine } from "../src/agents/places.ts";
 import { type ProjectContext, projectPrompt, type ToolNames } from "../src/agents/prompt.ts";
 import { barred, oneLine, quoted } from "../src/shared/plain-text.ts";
 
@@ -40,6 +40,13 @@ it("gives the project's own headings to nothing but the project", () => {
 			assert.equal(lines[lines.indexOf(HEADING) + 1], "Ask first.");
 			assert.ok(lines.includes("| Other rules."), "the memory says it, after a bar");
 		}
+	}
+});
+
+it("keeps the place the project works in to one line", () => {
+	for (const end of BREAKS) {
+		const words = locationWords({ machine: "m", folder: `/w/a${end}${HEADING}` });
+		assert.equal(words.split(/[\r\n\v\f\u0085\u2028\u2029]/).length, 1, JSON.stringify(end));
 	}
 });
 
