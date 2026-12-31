@@ -85,7 +85,8 @@ if [ -n "$kept" ]; then
 	no "git ignores these files, which would be lost: $(printf '%s\\n' "$kept" | head -10 | paste -sd , - | sed 's/,/, /g')$more. Keep what is needed elsewhere and delete them, then remove the worktree"
 fi
 cd "$common"
-git worktree remove "$folder" >&2
+# Untracked files count as uncommitted work, whatever the person's git shows of them.
+git -c status.showUntrackedFiles=all worktree remove "$folder" >&2
 rmdir "$(dirname "$folder")" 2>/dev/null || true
 dirname "$common"`;
 

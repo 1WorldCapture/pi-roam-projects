@@ -3,6 +3,7 @@
 // (`pulls.ts`).
 
 import { PULL_PATTERN } from "../../contract.ts";
+import { fewPulls, pullAddresses } from "./address.ts";
 
 /** Words in quotes on one line: what a command searches or writes, not what it runs; `"$(…)"` runs. */
 const QUOTED = /'[^'\n]*'|"(?:\\.|(?!\$\()[^"\\\n])*"/g;
@@ -15,7 +16,7 @@ export function pullsIn(name: string, args: Readonly<Record<string, unknown>>, r
 	if (name !== "bash" || typeof args.command !== "string") return [];
 	if (!/\bgh\s+pr\s+create\b/.test(args.command.replace(QUOTED, '""'))) return [];
 	const lines = textsIn(result).flatMap((text) => text.split(/\r?\n/));
-	return [...new Set(lines.flatMap((line) => PRINTED.exec(line.trim())?.[1] ?? []))];
+	return fewPulls(pullAddresses(lines.flatMap((line) => PRINTED.exec(line.trim())?.[1] ?? [])));
 }
 
 /** Every text in a tool's answer. */

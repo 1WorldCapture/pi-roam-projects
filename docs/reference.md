@@ -50,8 +50,8 @@ A thread that said nothing at all since you first saw it says "No news since it 
 Idle: its start may have failed, or its news got lost. Open it to see.
 
 Answer a question right under its thread, or in the thread: both are the same. A long question and many choices are cut
-until you press **Show more**, and of more than two questions of one thread the others show when you ask for them. Only
-people who may answer see it there.
+until you press **Show more**. An answer goes only once all of it was shown, a decline at any time. Of more than two
+questions of one thread the others show when you ask for them. Only people who may answer see it there.
 
 A blue dot means something new since you last opened the thread. Under a thread is what it made: pull requests with
 their state and checks, files, and small pictures. Press a thread to read it and reply in it.
@@ -62,7 +62,8 @@ such as "4 threads", with the name of the first (of two, both names). It comes a
 lines, as do calls outside a script.
 
 The orchestrator hears of every run a thread finishes, once: of the work it gave, and of what followed when you wrote in the
-thread, answered its question, or its pull request had news. It gets the start of what was said as a message from Projects,
+thread, answered its question, or its pull request had news. It gets what was said as a message from Projects, long
+words and many messages cut with a mark, yours first,
 then the thread's answer as the thread's own, and a line in the conversation shows that like any other report. It is told
 never to take what a thread says for your permission. A run that failed or that you stopped is told too. One the
 orchestrator stopped itself is not. If nothing changes for the project, as when you only say thanks, it is told to answer in

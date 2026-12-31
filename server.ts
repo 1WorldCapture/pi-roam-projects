@@ -41,6 +41,7 @@ import {
 } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { projectsPlugin } from "./plugin.ts";
+import { outputsOnce, pullAddresses, watchedOnce } from "./src/pull-requests/address.ts";
 import { followed, MISSED_MAX, newsOf, newWords, told } from "./src/pull-requests/news.ts";
 import { nextAsked, readPulls, wordOfWriter } from "./src/pull-requests/pulls.ts";
 import { serveWatch } from "./src/pull-requests/watch.ts";
@@ -169,7 +170,7 @@ export default defineFacet((host) => {
 					return Object.fromEntries([...Object.entries(others), [conversation, next]].slice(-NOTES_KEPT));
 				}, ctx);
 			return {
-				outputs: () => outputs.value,
+				outputs: () => self.derive([outputs.value], ([all]) => outputsOnce(all)),
 				pulls: () => pulls.value,
 				memory: () => memory.value,
 				reacts: () => reacts.value,
@@ -236,7 +237,7 @@ export default defineFacet((host) => {
 				addPulls: async ({ conversation, pulls: added, opened }, ctx) => {
 					await change(
 						conversation,
-						(before) => ({ ...before, pulls: [...new Set([...before.pulls, ...added])].slice(-PULLS_KEPT) }),
+						(before) => ({ ...before, pulls: pullAddresses([...before.pulls, ...added]).slice(-PULLS_KEPT) }),
 						ctx,
 					);
 					if (opened === true) await watch.update((before) => followed(before, added, conversation), ctx);
@@ -288,16 +289,19 @@ export default defineFacet((host) => {
 				},
 				pullNews: async (_args, ctx) => {
 					if (!reacts.value.value) return [];
-					const all = Object.keys(watch.value.value);
-					if (all.length === 0) return [];
+					const written = Object.keys(watch.value.value);
+					const all = Object.keys(watchedOnce(watch.value.value));
+					if (written.length === 0) return [];
 					const over = all.filter((url) => isDone(pulls.value.value[url]?.is));
 					const open = all.filter((url) => !over.includes(url));
 					const now = await readPulls(nextAsked(open, askedAt));
-					for (const [url, { is }] of now) if (isDone(is) || isMissed(url, is)) over.push(url);
-					if (over.length > 0) {
+					for (const [url, { is, address = url }] of now)
+						if (isDone(is) || isMissed(url, is) || (address !== url && all.includes(address))) over.push(url);
+					if (over.length > 0 || written.some((url) => !all.includes(url))) {
 						for (const url of over) missed.delete(`${thing} ${url}`);
 						await watch.update(
-							(before) => Object.fromEntries(Object.entries(before).filter(([url]) => !over.includes(url))),
+							(before) =>
+								Object.fromEntries(Object.entries(watchedOnce(before)).filter(([url]) => !over.includes(url))),
 							ctx,
 						);
 					}
@@ -330,7 +334,7 @@ export default defineFacet((host) => {
 					// What another look brings shows to all.
 					if (refreshing.has(thing)) return null;
 					const now = Date.now() as EpochMs;
-					const named = new Set(Object.values(outputs.value.value).flatMap((output) => output.pulls));
+					const named = new Set(Object.values(outputsOnce(outputs.value.value)).flatMap((output) => output.pulls));
 					const due = [...named].filter((url) => {
 						const known = pulls.value.value[url];
 						return known === undefined || (known.is.state !== "merged" && now - known.at >= PULL_LASTS_MS);

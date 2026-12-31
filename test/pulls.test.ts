@@ -205,3 +205,16 @@ it("stops following what is merged, closed, or can't be read for long, and nothi
 	assert.deepEqual(await Promise.all([1, 2, 3].map((number) => asked(url(number)))), [1, 1, MISSED_MAX]);
 	assert.equal((await news()).length, 1, "the readable one is still followed");
 });
+
+it("keeps one set of limits for a pull request, however it is written and wherever its repository went", async () => {
+	const failed = { statusCheckRollup: [{ conclusion: "FAILURE" }] };
+	await onGitHub(url(6), { ...failed, url: "https://github.com/Maya/Films/pull/6" });
+	// The repository's name before: GitHub answers for the one it has now.
+	await onGitHub(url(6, "maya/movies"), { ...failed, url: url(6) });
+	await opened("https://github.com/Maya/films/pull/6", url(6), "https://github.com/maya/films/pull/06");
+	await opened(url(6, "maya/movies"));
+	assert.deepEqual(
+		(await news()).map(({ url }) => url),
+		[url(6)],
+	);
+});

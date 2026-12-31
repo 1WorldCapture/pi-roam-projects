@@ -43,7 +43,7 @@ import type {
 import { StopsDoc } from "@earendil-works/pi-roam/v1/worker/sessions";
 import { HeardEntry } from "../../contract.ts";
 import { projectsPlugin } from "../../plugin.ts";
-import { answerWords, cameInto, heardIn, quote, saidLines } from "./heard.ts";
+import { answerWords, cameInto, heardIn, questionWords, quote, saidLines } from "./heard.ts";
 
 /** The tool that asks a person something. */
 const ASK = agentTool(Workspace.name, "ask");
@@ -60,7 +60,7 @@ const ThreadDoc = defineDoc<{
 	failed?: { task: number; last: number };
 	/** The last entry whose words went to the orchestrator beside a report of Pi's. */
 	noted: number;
-	/** The start of its questions by request, the oldest first. */
+	/** Its questions by request, as a report names them, the oldest first. */
 	questions: { request: string; text: string }[];
 }>({
 	kind: projectsPlugin.id("thread-reports"),
@@ -159,7 +159,7 @@ export function threadReports({ settings, harness }: ReportSources) {
 		await runtime.commit(async (tx) => {
 			const doc = await tx.doc(ThreadDoc, thread);
 			if (doc.noted >= upTo || main === undefined) return DONE;
-			const text = `Said in thread ${quote(name)} while it worked on what you gave it, in quotes (its report follows as its own message):\n${saidLines(said)}`;
+			const text = `Said in thread ${quote(name)} while it worked on what you gave it, in quotes (its report follows as its own message):\n${said.join("\n")}`;
 			await main.admit(tx, told(thread, text, runtime.now()));
 			doc.noted = upTo;
 			return DONE;
@@ -186,7 +186,7 @@ export function threadReports({ settings, harness }: ReportSources) {
 		doc.failed = { task: end.task, last: end.last };
 		const owned = { ownership: { kind: "conversation" }, conversationId: main, background: true } as const;
 		if (orchestrator) {
-			if (said.length > 0) await tx.createTask(Note, { thread, upTo: end.last, said: [...said] }, owned);
+			if (said.length > 0) await tx.createTask(Note, { thread, upTo: end.last, said: [saidLines(said)] }, owned);
 			return;
 		}
 		// A continue that found nothing to go on with is nobody's news, nor is the orchestrator's own stop.
@@ -221,7 +221,7 @@ export function threadReports({ settings, harness }: ReportSources) {
 			const { said } = heardIn(fresh, asked(doc));
 			return said.length === 0
 				? undefined
-				: { kind: "tasks", tasks: [hookTask(Note, { thread, upTo, said: [...said] })] };
+				: { kind: "tasks", tasks: [hookTask(Note, { thread, upTo, said: [saidLines(said)] })] };
 		},
 		afterRun: async (run, api, context) => {
 			const thread = api.conversationId;
@@ -257,14 +257,14 @@ export function threadReports({ settings, harness }: ReportSources) {
 			const thread = api.conversationId;
 			if (call.name !== ASK || now?.known !== true || nameOf(now, thread) === undefined) return undefined;
 			// Casts: the tool checked its own arguments and answer; an error has none.
-			const { question } = call.arguments as { readonly question?: string };
+			const { question, why } = call.arguments as { readonly question?: string; readonly why?: string };
 			const { request } = (result.structuredOutput ?? {}) as { readonly request?: string };
 			if (question === undefined || request === undefined) return undefined;
 			try {
 				await harness.value?.durable.commit(async (tx) => {
 					const doc = await tx.doc(ThreadDoc, thread);
 					const kept = doc.questions.filter((one) => one.request !== request).slice(1 - QUESTIONS_KEPT);
-					doc.questions = [...kept, { request, text: quote(question) }];
+					doc.questions = [...kept, { request, text: questionWords(question, why) }];
 				}, context);
 			} catch (error) {
 				context.abortSignal?.throwIfAborted();

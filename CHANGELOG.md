@@ -8,7 +8,7 @@ write to.
 ### Added
 
 - Answer a thread's question right in the list, under **Waiting on you**, without opening the thread. A long question or
-  many choices are cut, with **Show more**.
+  many choices are cut, with **Show more**, and an answer goes only once all of it was shown.
 - A thread at work that did nothing for ten minutes says so: "Working, quiet for 38 min". **Stop** beside it ends the run,
   as in the thread. The line above the composer and a thread's card say it too.
 
@@ -25,8 +25,11 @@ write to.
   Its lines, and the names of files, artifacts and machines, are set apart from the text around them. New lines of memory,
   notes and steps keep to one line each.
 - What came into a thread that you or GitHub woke reaches the orchestrator as a message of its own, before the thread's
-  report. The report has only the thread's words, and the orchestrator is told never to take those for yours.
+  report. The report has only the thread's words, and the orchestrator is told never to take those for yours. Your words come
+  first and nearly always whole. Where some are left out, the message says so, and the orchestrator asks you instead of
+  taking them for a permission.
 - Agents can no longer delete or move the project they work in. Its instructions and memory went with it, for good.
+- A pull request counts once however its address is written, with one set of limits. One followed twice before is one again.
 - Pull requests are read a few at a time, however many a project has and however many people look.
 - A custom view of an artifact that is gone, or that you can't see, is called "Custom view" unless someone named the tab.
 - **A widget runs only once you opened it.** Its card shows its icon in place of a live preview, as cards of other
@@ -39,6 +42,7 @@ write to.
   ones no longer count. One that can't be read for about two hours is followed no more.
 - Removing a thread's worktree is refused while it holds ignored files, such as `.env`, that an install or a build wouldn't
   make again, and for any folder but a worktree this plugin made, whichever way its path is written.
+- Removing a worktree counts untracked files as uncommitted work also where your git settings hide them.
 - Agents whose Bash is switched off can't make or remove worktrees either.
 - **The orchestrator now hears of everything its threads finish.** When you wrote in a thread, answered its question, or
   GitHub had news of its pull request, the thread did the work and the orchestrator never learned of it. Each finished
