@@ -11,6 +11,7 @@ write to.
   drop from **Ready for review** to **Idle** until the next good read.
 - Pull requests are followed in every project. Beyond 50 projects, those quiet the longest were left out.
 - The last ticked machine threads can start on can't be unticked any more when another ticked one was removed from Pi.
+- Threads on branches such as `a/b` and `a-b` each get a worktree. Both wanted the same folder, so the second failed.
 
 ## [0.9.0]
 

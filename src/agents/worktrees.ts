@@ -31,6 +31,9 @@ fresh=no
 if git fetch --quiet origin 2>/dev/null; then fresh=yes; fi
 base=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD || git rev-parse --abbrev-ref HEAD)
 folder="$HOME/.pi-projects/$(basename "$(dirname "$common")")/$(printf %s "$2" | tr / -)"
+# Another branch may have this folder: a/b and a-b make the same.
+taken=$folder n=2
+while [ -e "$folder" ]; do folder="$taken-$n"; n=$((n + 1)); done
 git worktree add --quiet --no-track -b "$2" "$folder" "$base" >&2
 printf '%s\\n%s\\n%s\\n' "$folder" "$base" "$fresh"`;
 
