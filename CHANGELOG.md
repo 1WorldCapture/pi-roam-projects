@@ -12,6 +12,8 @@ write to.
 - Pull requests are followed in every project. Beyond 50 projects, those quiet the longest were left out.
 - The last ticked machine threads can start on can't be unticked any more when another ticked one was removed from Pi.
 - Threads on branches such as `a/b` and `a-b` each get a worktree. Both wanted the same folder, so the second failed.
+- A repository given by its GitHub address is never mistaken for another. `a-b/c` and `a/b-c` shared one clone, so the
+  second got the first one's code without a word.
 
 ## [0.9.0]
 
