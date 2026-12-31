@@ -1,6 +1,7 @@
 // News of a thread's pull request: what is news, and the message the thread gets. No server or page code.
 
 import type { News, PullState, Watch, Watched } from "../../contract.ts";
+import { pullAddresses, watchedOnce } from "./address.ts";
 
 /** How often failed checks or conflicts of one pull request wake its thread by themselves: a person takes over then. */
 export const WAKES_MAX = 5;
@@ -20,12 +21,15 @@ export const MISSED_MAX = 60;
 /** `before` and the pull requests at `urls`, which `conversation` opened, as the newest; one followed already stays as it is. */
 export function followed(before: Watch, urls: readonly string[], conversation: Watched["conversation"]): Watch {
 	const fresh = { conversation, failed: "", conflict: "", said: "", wakes: 0 };
-	const added = urls.filter((url) => before[url] === undefined).map((url) => [url, fresh] as const);
-	return Object.fromEntries([...Object.entries(before), ...added].slice(-FOLLOWED_MAX));
+	const once = watchedOnce(before);
+	const added = pullAddresses(urls).flatMap((url) => (once[url] === undefined ? [[url, fresh] as const] : []));
+	return Object.fromEntries([...Object.entries(once), ...added].slice(-FOLLOWED_MAX));
 }
 
 /** What GitHub says of a pull request beside its state: its newest commit, and who wrote there last. */
 export type PullNow = {
+	/** Its address as GitHub has it: another than asked for once its repository was renamed. */
+	readonly address: string | undefined;
 	readonly is: PullState;
 	readonly head: string;
 	readonly conflict: boolean;

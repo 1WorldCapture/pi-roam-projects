@@ -27,6 +27,7 @@ write to.
 - What came into a thread that you or GitHub woke reaches the orchestrator as a message of its own, before the thread's
   report. The report has only the thread's words, and the orchestrator is told never to take those for yours.
 - Agents can no longer delete or move the project they work in. Its instructions and memory went with it, for good.
+- A pull request counts once however its address is written, with one set of limits. One followed twice before is one again.
 - Pull requests are read a few at a time, however many a project has and however many people look.
 - A custom view of an artifact that is gone, or that you can't see, is called "Custom view" unless someone named the tab.
 - **A widget runs for you only once you opened it.** Its card shows it as a picture, now without the version bar. A custom

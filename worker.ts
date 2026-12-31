@@ -67,6 +67,7 @@ import {
 import { NO_WAITING, projectPrompt, type ToolNames, waitsForThread } from "./src/agents/prompt.ts";
 import { threadReports } from "./src/agents/reports.ts";
 import { BRANCH_PATTERN, makeWorktree, REPO_PATTERN, removeWorktree } from "./src/agents/worktrees.ts";
+import { pullAddress } from "./src/pull-requests/address.ts";
 import { pullsIn } from "./src/pull-requests/pulls-in.ts";
 import { samePin } from "./src/shared/items.ts";
 import { firstProject } from "./src/shared/one-project.ts";
@@ -335,6 +336,8 @@ function noteTool(project: ProjectId) {
 		execute: async ({ line, status, pull_request, steps, done }, api, context) => {
 			if (status !== undefined && line === undefined)
 				throw invalid("args", "projects: give the `line` that goes with the status");
+			if (pull_request !== undefined && pullAddress(pull_request) === undefined)
+				throw invalid("args", "projects: that is no pull request's address");
 			const conversation = conversationKey(api.conversationId);
 			await chord(async (ctx) => {
 				const write = await getThingWith(ProjectKind, project, "write", ctx);
