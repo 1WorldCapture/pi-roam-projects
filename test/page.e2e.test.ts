@@ -38,10 +38,11 @@ let page: OpenedPage;
 
 /** A `gh` that opens pull request 7 and says how each stands: from 20 on merged, else open with a failed check. */
 const GH = `#!/bin/sh
+if [ "$1" = api ]; then echo maya; exit; fi
 if [ "$2" = create ]; then echo "https://github.com/acme/films/pull/7"; exit; fi
 case "$3" in
-*/pull/2?) echo '{"state":"MERGED","isDraft":false,"title":"Older work","statusCheckRollup":[]}' ;;
-*) echo '{"state":"OPEN","isDraft":false,"title":"Export comments","headRefOid":"abc1234def","statusCheckRollup":[{"conclusion":"FAILURE"}]}' ;;
+*/pull/2?) echo '{"state":"MERGED","isDraft":false,"title":"Older work","author":{"login":"maya"},"statusCheckRollup":[]}' ;;
+*) echo '{"state":"OPEN","isDraft":false,"title":"Export comments","author":{"login":"maya"},"headRefOid":"abc1234def","statusCheckRollup":[{"conclusion":"FAILURE"}]}' ;;
 esac
 `;
 

@@ -39,15 +39,16 @@ const WIDE: Viewport = { width: 1400, height: 850, phone: false };
 const LINE = 'document.querySelectorAll("[data-transcript-answer=\\"final\\"]").length';
 const run = promisify(execFile);
 
-/** `gh pr create` prints the crash's pull request; `gh pr view` what the shoot last wrote of one. */
+/** Maya is signed in; `gh pr create` prints the crash's pull request; `gh pr view` what the shoot last wrote of one. */
 const GH = `#!/bin/sh
+if [ "$1" = api ]; then echo maya; exit; fi
 if [ "$2" = create ]; then echo "${scene.PULLS.crash}"; exit; fi
 cat "$(dirname "$0")/../pull-\${3##*/}.json"
 `;
 
 type Box = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
 
-const CRASH = { state: "OPEN", title: "Open trails without height data" };
+const CRASH = { state: "OPEN", author: { login: "maya" }, title: "Open trails without height data" };
 
 /** What both stories need: a page on a server with the scripted models, and the ways to drive and picture it. */
 async function stage(plugins: readonly string[], base: string) {

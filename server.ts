@@ -30,7 +30,7 @@ import {
 import { messages } from "./messages.ts";
 import { projectsPlugin } from "./plugin.ts";
 import { newsOf, told } from "./src/pull-requests/news.ts";
-import { readPulls } from "./src/pull-requests/pulls.ts";
+import { nextAsked, readPulls } from "./src/pull-requests/pulls.ts";
 import { serveWatch } from "./src/pull-requests/watch.ts";
 import { sameFile, samePin } from "./src/shared/items.ts";
 import { projectIn } from "./src/shared/one-project.ts";
@@ -55,7 +55,10 @@ const Pins = projectsPlugin.thingValue(ProjectKind, "pins", { version: 1, schema
 
 const StoredOutputs = projectsPlugin.thingValue(ProjectKind, "outputs", { version: 1, schema: Outputs, empty: {} });
 
-const StoredPulls = projectsPlugin.thingValue(ProjectKind, "pulls", { version: 1, schema: Pulls, empty: {} });
+/** What 0.8.0 read of any pull request, whoever wrote it. Nobody reads it any more; it goes with the project. */
+const OldPulls = projectsPlugin.thingValue(ProjectKind, "pulls", { version: 1, schema: Pulls, empty: {} });
+
+const StoredPulls = projectsPlugin.thingValue(ProjectKind, "own-pulls", { version: 1, schema: Pulls, empty: {} });
 
 const Memory = projectsPlugin.thingValue(ProjectKind, "memory", {
 	version: 1,
@@ -81,6 +84,9 @@ const VIEWS_FULL = `projects: a project has at most ${VIEWS_KEPT} custom views: 
 /** How long a pull request's state holds before it is asked for again. */
 const PULL_LASTS_MS = 60_000;
 
+/** The projects whose pull requests are being asked for because someone looks: once at a time for each. */
+const refreshing = new Set<string>();
+
 export default defineFacet((host) => {
 	serveMarks(host, [Listed]);
 	serveSelections(host, [ProjectSessions, SessionItems, Projects]);
@@ -93,6 +99,7 @@ export default defineFacet((host) => {
 			Files,
 			Pins,
 			StoredOutputs,
+			OldPulls,
 			StoredPulls,
 			Memory,
 			Reacts,
@@ -118,6 +125,8 @@ export default defineFacet((host) => {
 			const places = Places.at(self, thing);
 			const views = Views.at(self, thing);
 			const watch = StoredWatch.at(self, thing);
+			/** When a pull request was last asked for. */
+			const askedAt = (url: string) => pulls.value.value[url]?.at ?? 0;
 			/** Changes one thread's outputs. */
 			const change = (
 				conversation: string,
@@ -245,18 +254,18 @@ export default defineFacet((host) => {
 				},
 				pullNews: async (_args, ctx) => {
 					if (!reacts.value.value) return [];
-					const open = Object.entries(watch.value.value).filter(([url]) => {
+					const open = Object.keys(watch.value.value).filter((url) => {
 						const state = pulls.value.value[url]?.is.state;
 						return state !== "merged" && state !== "closed";
 					});
 					if (open.length === 0) return [];
-					const now = await readPulls(open.map(([url]) => url));
+					const now = await readPulls(nextAsked(open, askedAt));
 					const at = Date.now() as EpochMs;
 					const read = Object.fromEntries([...now].map(([url, { is }]) => [url, { is, at }]));
 					await pulls.update((before) => ({ ...before, ...read }), ctx);
-					return open.flatMap(([url, before]) => {
-						const is = now.get(url);
-						return is === undefined ? [] : newsOf(url, before, is);
+					return [...now].flatMap(([url, is]) => {
+						const before = watch.value.value[url];
+						return before === undefined ? [] : newsOf(url, before, is);
 					});
 				},
 				newsTold: async ({ news }, ctx) => {
@@ -267,6 +276,8 @@ export default defineFacet((host) => {
 					return null;
 				},
 				refreshPulls: async (_args, ctx) => {
+					// What another look brings shows to all.
+					if (refreshing.has(thing)) return null;
 					const now = Date.now() as EpochMs;
 					const named = new Set(Object.values(outputs.value.value).flatMap((output) => output.pulls));
 					const due = [...named].filter((url) => {
@@ -274,11 +285,18 @@ export default defineFacet((host) => {
 						return known === undefined || (known.is.state !== "merged" && now - known.at >= PULL_LASTS_MS);
 					});
 					if (due.length === 0) return null;
-					const read = [...(await readPulls(due))].map(([url, { is }]) => [url, { is, at: now }] as const);
-					await pulls.update((before) => {
-						const kept = Object.entries(before).filter(([url]) => named.has(url));
-						return { ...Object.fromEntries(kept), ...Object.fromEntries(read) };
-					}, ctx);
+					refreshing.add(thing);
+					try {
+						const read = [...(await readPulls(nextAsked(due, askedAt)))].map(
+							([url, { is }]) => [url, { is, at: now }] as const,
+						);
+						await pulls.update((before) => {
+							const kept = Object.entries(before).filter(([url]) => named.has(url));
+							return { ...Object.fromEntries(kept), ...Object.fromEntries(read) };
+						}, ctx);
+					} finally {
+						refreshing.delete(thing);
+					}
 					return null;
 				},
 				removeFile: async ({ file }, ctx) => {

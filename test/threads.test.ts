@@ -136,7 +136,7 @@ it("finds the pull request gh opened, and no other address", () => {
 });
 
 it("reads GitHub's answer, whatever it holds", () => {
-	const of = (answer: object) => pullNow(JSON.stringify(answer)).is;
+	const of = (answer: object) => pullNow(JSON.stringify({ author: { login: "maya" }, ...answer }), "maya").is;
 	assert.deepEqual(of({ state: "OPEN", isDraft: false, title: "A", statusCheckRollup: [{ conclusion: "SUCCESS" }] }), {
 		state: "open",
 		checks: "passed",
@@ -152,7 +152,9 @@ it("reads GitHub's answer, whatever it holds", () => {
 		"failed",
 	);
 	assert.equal(of({ state: "MERGED" }).state, "merged");
-	assert.equal(pullNow("not json").is.state, "unknown");
+	assert.equal(pullNow("not json", "maya").is.state, "unknown");
+	const other = { state: "OPEN", title: "Someone else's", headRefOid: "abc", author: { login: "kim" } };
+	assert.deepEqual(pullNow(JSON.stringify(other), "maya"), pullNow("not json", "maya"), "only one's own is read");
 });
 
 it("keeps threads to the machines the person ticked, and says which", () => {

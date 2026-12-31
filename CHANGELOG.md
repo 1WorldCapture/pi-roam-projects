@@ -12,6 +12,12 @@ write to.
 - A thread at work that did nothing for ten minutes says so: "Working, quiet for 38 min". **Stop** beside it ends the run,
   as in the thread. The line above the composer and a thread's card say it too.
 
+### Changed
+
+- A pull request shows its title, state and checks only when the account signed in to `gh` where Pi runs wrote it. Any other
+  that a thread names stays a link with its number. Known states are read afresh once after the update.
+- Pull requests are read a few at a time, however many a project has and however many people look.
+
 ### Fixed
 
 - **The orchestrator now hears of everything its threads finish.** When you wrote in a thread, answered its question, or

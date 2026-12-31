@@ -1,5 +1,6 @@
 // Pull requests' state, read on the server's machine with the GitHub CLI a person signed in there (`gh`). Without it, or
-// where it may not read one, a pull request shows by its number alone.
+// where it may not read one, a pull request shows by its number alone. So does one that person didn't write: people and
+// agents of a project may name any address, and what GitHub shows that person may not be theirs to see.
 
 import { execFile } from "node:child_process";
 import type { PullState } from "../../contract.ts";
@@ -25,28 +26,31 @@ type Answer = {
 	readonly reviews?: unknown;
 };
 
-/** The state of the pull request at `url` (one `PullUrl` takes), or `unknown`. */
-async function readPull(url: string): Promise<PullNow> {
-	for (const program of PLACES) {
-		const answer = await run(program, ["pr", "view", url, "--json", FIELDS]);
-		if (answer.kind === "answered") return pullNow(answer.text);
-		if (answer.kind === "failed") return UNKNOWN;
-	}
-	return UNKNOWN;
+/** Who is signed in to `gh`; none without it. */
+async function signedIn(): Promise<string | undefined> {
+	const login = (await gh(["api", "--hostname", "github.com", "user", "--jq", ".login"]))?.trim();
+	return login === "" ? undefined : login;
 }
 
-/** How many are asked for at once: each is a program started and a request to GitHub. */
-const AT_ONCE = 6;
-
-/** The states of the pull requests at `urls`. */
+/** The states of the pull requests at `urls` (each one `PullUrl` takes); `unknown` for any the reader didn't write. */
 export async function readPulls(urls: readonly string[]): Promise<ReadonlyMap<string, PullNow>> {
-	const left = [...urls];
-	const read = new Map<string, PullNow>();
-	const next = async () => {
-		for (let url = left.shift(); url !== undefined; url = left.shift()) read.set(url, await readPull(url));
-	};
-	await Promise.all(Array.from({ length: Math.min(AT_ONCE, urls.length) }, next));
-	return read;
+	const reader = urls.length === 0 ? undefined : await signedIn();
+	return new Map(
+		await Promise.all(
+			urls.map(async (url): Promise<[string, PullNow]> => {
+				const answer = reader === undefined ? undefined : await gh(["pr", "view", url, "--json", FIELDS]);
+				return [url, answer === undefined ? UNKNOWN : pullNow(answer, reader!)];
+			}),
+		),
+	);
+}
+
+/** How many are asked for in one go: the others wait for the next. */
+const ASKED_MAX = 50;
+
+/** Those of `urls` to ask for next, the ones not asked for longest first; `at` is when each was asked. */
+export function nextAsked(urls: readonly string[], at: (url: string) => number): readonly string[] {
+	return urls.toSorted((a, b) => at(a) - at(b)).slice(0, ASKED_MAX);
 }
 
 const UNKNOWN: PullNow = {
@@ -56,8 +60,8 @@ const UNKNOWN: PullNow = {
 	said: undefined,
 };
 
-/** `gh`'s answer, read. */
-export function pullNow(text: string): PullNow {
+/** `gh`'s answer, read for `reader`, who is signed in there: nothing of a pull request someone else wrote. */
+export function pullNow(text: string, reader: string): PullNow {
 	let answer: Answer;
 	try {
 		answer = JSON.parse(text) as Answer;
@@ -65,6 +69,7 @@ export function pullNow(text: string): PullNow {
 		return UNKNOWN;
 	}
 	const { state, isDraft, title, statusCheckRollup, headRefOid, mergeable, author, comments, reviews } = answer;
+	if (loginOf(author) !== reader) return UNKNOWN;
 	const is: PullState = {
 		state:
 			state === "MERGED"
@@ -133,6 +138,30 @@ function checksOf(checks: readonly { readonly conclusion?: unknown; readonly sta
 }
 
 type Run = { readonly kind: "answered"; readonly text: string } | { readonly kind: "missing" | "failed" };
+
+/** How many `gh` run at once, for all projects together: each is a program started and a request to GitHub. */
+const AT_ONCE = 6;
+let running = 0;
+const waiting: (() => void)[] = [];
+
+/** What `gh` prints for `args`; none where it is missing or fails. */
+async function gh(args: readonly string[]): Promise<string | undefined> {
+	if (running < AT_ONCE) running += 1;
+	else await new Promise<void>((go) => waiting.push(go));
+	try {
+		for (const program of PLACES) {
+			const answer = await run(program, args);
+			if (answer.kind === "answered") return answer.text;
+			if (answer.kind === "failed") return undefined;
+		}
+		return undefined;
+	} finally {
+		// Its place goes to the next in line.
+		const next = waiting.shift();
+		if (next === undefined) running -= 1;
+		else next();
+	}
+}
 
 function run(program: string, args: readonly string[]): Promise<Run> {
 	return new Promise((done) => {

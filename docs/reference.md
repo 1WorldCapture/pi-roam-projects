@@ -92,8 +92,10 @@ thread has your machine's tools. The message a thread gets never carries the com
 
 Turn this off with **Follow up on pull requests**, behind the gear.
 
-Pull requests are read with the `gh` signed in on the machine Pi runs on. Without it, only the number shows. In the
-panel their state is at most a minute old. They are followed only while Pi is running.
+Pull requests are read with the `gh` signed in on the machine Pi runs on. Everyone in the project sees what it reads, so it
+reads only those which that account wrote. Any other, one by a colleague say, or by another account on another machine, is
+a link with its number. So is every one without `gh`. In the panel their state is about a minute old, or older in a project
+with more than fifty open ones, which take turns. They are followed only while Pi is running.
 
 ## Context
 
