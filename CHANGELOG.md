@@ -5,6 +5,11 @@ write to.
 
 ## [0.9.0]
 
+### Security
+
+- **This release closes security problems in every version before it. Everyone should update.** Some of what changed below
+  is part of that.
+
 ### Added
 
 - Answer a thread's question right in the list, under **Waiting on you**, without opening the thread. A long question or
@@ -14,36 +19,27 @@ write to.
 
 ### Changed
 
-- A pull request shows its title, state and checks only when the account signed in to `gh` where Pi runs wrote it. Any other
-  that a thread names stays a link with its number. Known states are read afresh once after the update.
-- Threads follow only pull requests the account signed in to `gh` wrote. Those they follow already go on if they are.
-- Reviews and comments wake a thread only from people who can write to the repository, as GitHub says. It told members and
-  invited people apart from others before, some of whom only read. In a repository your account can't write to, GitHub
-  doesn't say, so nobody's do: look there yourself. Failed checks and conflicts still reach the thread.
-- Reviews and comments on one pull request wake its thread at most twenty times.
-- Agents are told that the shared memory is notes by agents, which never override your instructions or give your permission.
-  Its lines, and the names of files, artifacts and machines, are set apart from the text around them. New lines of memory,
-  notes and steps keep to one line each.
-- What came into a thread that you or GitHub woke reaches the orchestrator as a message of its own, before the thread's
-  report. The report has only the thread's words, and the orchestrator is told never to take those for yours. Your words come
-  first and nearly always whole. Where some are left out, the message says so, and the orchestrator asks you instead of
-  taking them for a permission.
-- Agents can no longer delete or move the project they work in. Its instructions and memory went with it, for good.
-- A pull request counts once however its address is written, with one set of limits. One followed twice before is one again.
-- Pull requests are read a few at a time, however many a project has and however many people look.
-- A custom view of an artifact that is gone, or that you can't see, is called "Custom view" unless someone named the tab.
 - **A widget runs only once you opened it.** Its card shows its icon in place of a live preview, as cards of other
   plugins' artifacts do. A custom view shows a widget after a press on its tab or on **Open**, and asks again when it was
-  changed since you last had it open. Documents and boards show as before.
+  changed since you last had it open. Documents and boards still show.
+- A pull request shows its title, state and checks only if the account signed in to `gh` where Pi runs wrote it. Any other
+  that a thread names is a link with its number. Threads follow only that account's pull requests, too.
+- Reviews and comments wake a thread only when they come from someone who can write to the repository. GitHub tells that
+  only to accounts that can write there themselves. Elsewhere, look at reviews yourself. Failed checks and conflicts still
+  reach the thread everywhere.
+- Reviews and comments on one pull request wake its thread at most twenty times. A pull request counts once, however its
+  address is written.
+- What you or GitHub said to a thread reaches the orchestrator as a message of its own, just before the thread's report.
+  Your words come first and nearly always whole. Where some are left out, the message says so, and the orchestrator asks
+  you instead of taking them for a permission.
+- Agents are told that the shared memory is notes by agents, which never override your instructions or give your permission.
+  New lines of memory, notes and steps keep to one line each.
+- Agents can no longer delete or move the project they work in.
+- Agents make and remove worktrees only while they have Bash.
+- A custom view whose artifact is gone, or that you can't see, is called "Custom view" unless someone named the tab.
 
 ### Fixed
 
-- New pull requests are followed in a project that opened two hundred before. The oldest now make room, and merged and closed
-  ones no longer count. One that can't be read for about two hours is followed no more.
-- Removing a thread's worktree is refused while it holds ignored files, such as `.env`, that an install or a build wouldn't
-  make again, and for any folder but a worktree this plugin made, whichever way its path is written.
-- Removing a worktree counts untracked files as uncommitted work also where your git settings hide them.
-- Agents whose Bash is switched off can't make or remove worktrees either.
 - **The orchestrator now hears of everything its threads finish.** When you wrote in a thread, answered its question, or
   GitHub had news of its pull request, the thread did the work and the orchestrator never learned of it. Each finished
   run now reaches it once, with the start of what you or the news said, also after a restart of Pi. This holds for the
@@ -51,8 +47,12 @@ write to.
 - A thread that was never heard of after its start no longer shows as working for ever. After two minutes it says "No news
   since it started".
 - The Projects section no longer disappears for a moment each time you open another session or page.
-- A repository given by its GitHub address is never mistaken for another. `a-b/c` and `a/b-c` shared one clone, so the
-  second got the first one's code without a word.
+- New pull requests are followed also in a project that opened two hundred before. The oldest make room, and merged and
+  closed ones no longer count. One that can't be read for about two hours is followed no more.
+- Removing a thread's worktree takes only worktrees made for threads, and is refused while one holds ignored files, such as
+  `.env`, that an install or a build wouldn't make again. Files you haven't committed count also where your git settings
+  hide them.
+- Each repository given by its GitHub address has a clone of its own.
 
 ## [0.8.0]
 
