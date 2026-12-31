@@ -39,6 +39,7 @@ import {
 	getThingWith,
 	SessionHarness,
 	SessionSettings,
+	shownText,
 	thingHarness,
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import {
@@ -54,20 +55,22 @@ import {
 	Steps,
 } from "./contract.ts";
 import { projectsPlugin } from "./plugin.ts";
+import { machineNames } from "./src/agents/machine-names.ts";
 import {
+	fileWords,
 	followsMain,
 	locationWords,
 	machineNamed,
 	notHere,
 	notOwn,
-	placeLine,
 	threadNow,
 } from "./src/agents/places.ts";
 import { NO_WAITING, projectPrompt, type ToolNames, waitsForThread } from "./src/agents/prompt.ts";
 import { threadReports } from "./src/agents/reports.ts";
+import { PROJECT_SECTION, toldSection } from "./src/agents/told.ts";
 import { BRANCH_PATTERN, makeWorktree, REPO_PATTERN, removeWorktree } from "./src/agents/worktrees.ts";
 import { pullsIn } from "./src/pull-requests/pulls-in.ts";
-import { samePin } from "./src/shared/items.ts";
+import { fileKey, pinKey, samePin } from "./src/shared/items.ts";
 import { firstProject } from "./src/shared/one-project.ts";
 
 const NOTE = agentTool(ProjectKind.name, "note");
@@ -102,7 +105,9 @@ const NAMES: ToolNames = {
 export default defineFacet((host) => {
 	contribute(host, projectsPlugin.id("project-part"), (self) => {
 		const settings = self.registry(SessionSettings);
-		const reports = threadReports({ settings, harness: self.registry(SessionHarness) });
+		const harness = self.registry(SessionHarness);
+		const reports = threadReports({ settings, harness });
+		const machines = machineNames();
 		/** Whether a conversation is the orchestrator's; `undefined` while the session's settings aren't known. */
 		const orchestrates = (conversation: Parameters<typeof conversationKey>[0]) => {
 			const now = settings.value;
@@ -242,7 +247,11 @@ export default defineFacet((host) => {
 					"This session's project: the line each thread shows in the person's list, the project's files and shared memory, and worktrees for threads.",
 				hooks: [neverWait, onlyPlaces, pullsOpened, ...reports.hooks],
 				tasks: reports.tasks,
-				effect: reports.catchUp,
+				effect: async (h, context) => {
+					machines.follow(here.info.value.workspace, context);
+					await reports.catchUp(h, context);
+				},
+				ready: machines.ready,
 				tools: [
 					noteTool(project.thing),
 					addFilesTool(project.thing, locationOf),
@@ -260,23 +269,36 @@ export default defineFacet((host) => {
 				],
 				prompt: [
 					{
-						key: "project",
-						render: ({ conversationId: asking }) => {
+						key: PROJECT_SECTION,
+						render: ({ conversationId: asking, shown }, context) => {
 							const main = orchestrates(asking);
-							if (main === undefined) return undefined;
+							// Not known yet, as while a worker starts: the text stays, never dropped and added again.
+							if (main === undefined || read === undefined) return shownText(shown, PROJECT_SECTION);
 							const own = locationOf(asking);
-							return projectPrompt(
-								main ? "orchestrator" : "thread",
+							const role = main ? "orchestrator" : "thread";
+							const names = machines.now();
+							return toldSection(
+								harness.value,
+								{ conversationId: asking, shown },
+								role,
 								{
-									instructions: read?.goal.value ?? "",
-									memory: read?.memory.value ?? "",
-									places: placesNow().map((place) => placeLine(place, threadsOn(place.machine))),
+									instructions: read.goal.value,
+									memory: read.memory.value,
+									places: placesNow().map((place) => ({
+										name: place.name,
+										at: locationWords(place),
+										threads: threadsOn(place.machine),
+									})),
 									own: own === null ? undefined : locationWords(own),
 									vm: placesNow().some(({ machine, vms }) => vms && machine === own?.machine),
-									pins: (read?.pins.value ?? []).map(pinWords),
-									files: unpinned(read?.files.value ?? [], read?.pins.value ?? []).map(({ path }) => path),
+									pins: read.pins.value.map((pin) => ({ id: pinKey(pin), words: pinWords(pin, names) })),
+									files: unpinned(read.files.value, read.pins.value).map((file) => ({
+										id: fileKey(file),
+										words: fileWords(file, names),
+									})),
 								},
-								NAMES,
+								(project) => projectPrompt(role, project, NAMES),
+								context,
 							);
 						},
 					},
@@ -323,9 +345,9 @@ function noteTool(project: ProjectId) {
 	});
 }
 
-/** A pin as the prompt says it: a path, or a thing by its name and id. */
-function pinWords(pin: Pin): string {
-	return pin.kind === "file" ? pin.file.path : `"${pin.name}" (thing ${pin.thing} in this session)`;
+/** A pin as the prompt says it: a file with its machine, or a thing by its name and id. */
+function pinWords(pin: Pin, names: ReadonlyMap<string, string>): string {
+	return pin.kind === "file" ? fileWords(pin.file, names) : `"${pin.name}" (thing ${pin.thing} in this session)`;
 }
 
 /** The files not pinned too: each is said once. */

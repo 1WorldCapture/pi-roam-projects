@@ -14,6 +14,12 @@ write to.
 - Threads on branches such as `a/b` and `a-b` each get a worktree. Both wanted the same folder, so the second failed.
 - A repository given by its GitHub address is never mistaken for another. `a-b/c` and `a/b-c` shared one clone, so the
   second got the first one's code without a word.
+- **A change of the project no longer makes every agent's conversation be read again at full price.** Shared memory, added
+  files, pins and the number of open threads stood in the system prompt, which most models get first. One new line of
+  memory changed it for every agent, and the provider's prompt cache lost each conversation, however long. Now the
+  prompt stays as it is, and an agent gets what changed as a short message before its next request. Conversations you
+  have already are read in full one last time, at their next request after this update.
+- Agents are told which machine each file and pinned file is on. The same path on two machines read as one file twice.
 
 ## [0.9.0]
 

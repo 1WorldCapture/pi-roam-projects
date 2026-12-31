@@ -320,3 +320,9 @@ export const SessionItems = projectsPlugin.selection("session-items", {
  * report. The page shows nothing for it: the report's line leads to the thread, where it was said.
  */
 export const HeardEntry = projectsPlugin.entry<{ readonly thread: string }>("heard");
+
+/**
+ * What changed in the project, written into an agent's conversation right before its next request (`src/agents/told.ts`).
+ * The page shows nothing for it: people see the project itself in the panel.
+ */
+export const ChangesEntry = projectsPlugin.entry<Record<string, never>>("changes");
