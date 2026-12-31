@@ -14,6 +14,9 @@ const OUTPUT_MAX = 8_000;
 /** A repository's address, for one that isn't on the machine yet: GitHub's, by https or ssh. */
 export const REPO_PATTERN = "^(https://github\\.com/|git@github\\.com:)[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$";
 
+/** The file in a worktree's own git folder that says it was made here. */
+const MARK = "pi-projects";
+
 /** `$1` a folder in the repository, or its address (cloned once per machine), `$2` the branch. Prints the worktree's folder, what it starts from, and whether that is fresh. */
 const MAKE = `set -e
 # The GitHub repository folder $1 was cloned from, as owner/name in small letters; nothing for any other.
@@ -40,14 +43,41 @@ if git fetch --quiet origin 2>/dev/null; then fresh=yes; fi
 base=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD || git rev-parse --abbrev-ref HEAD)
 folder="$HOME/.pi-projects/$(basename "$(dirname "$common")")/$(printf %s "$2" | tr / -)"
 git worktree add --quiet --no-track -b "$2" "$folder" "$base" >&2
+: > "$(git -C "$folder" rev-parse --absolute-git-dir)/${MARK}"
 printf '%s\\n%s\\n%s\\n' "$folder" "$base" "$fresh"`;
 
-/** \`$1\` a worktree's folder. git refuses one with uncommitted work, and keeps its branch. */
+/** What an install or a build makes again, as git's ignored paths name it: a folder anywhere in a path, or a file's end. */
+const MADE_AGAIN = [
+	"(^|/)(node_modules|bower_components|vendor|Pods|\\.venv|venv|__pycache__|\\.tox|\\.gradle|\\.terraform)(/|$)",
+	"(^|/)(dist|build|out|target|coverage|\\.next|\\.nuxt|\\.output|\\.svelte-kit|\\.astro|\\.turbo|\\.vite|\\.cache|\\.parcel-cache)(/|$)",
+	"(^|/)\\.(mypy_cache|pytest_cache|ruff_cache|eslintcache|DS_Store)(/|$)",
+	"\\.(pyc|tsbuildinfo)$",
+].join("|");
+
+/**
+ * `$1` a worktree's folder, `$2` what may go (`MADE_AGAIN`). Both it and the folder the worktrees are kept in are compared
+ * with every link followed. git refuses one with uncommitted work, and keeps its branch; what it ignores it would delete
+ * without a word, so that is named here.
+ */
 const REMOVE = `set -e
-case "$1" in "$HOME"/.pi-projects/*) ;; *) echo "not a worktree made here" >&2; exit 1 ;; esac
-cd "$1"
+no() { echo "$1" >&2; exit 1; }
+root=$(cd "$HOME/.pi-projects" 2>/dev/null && pwd -P) || no "not a worktree made here"
+cd -- "$1"
+cd "$(git rev-parse --show-toplevel)"
+folder=$(pwd -P)
+case "$folder" in "$root"/.clones/*) no "not a worktree made here" ;; "$root"/*/*) ;; *) no "not a worktree made here" ;; esac
 common=$(git rev-parse --path-format=absolute --git-common-dir)
-folder=$(git rev-parse --show-toplevel)
+own=$(git rev-parse --absolute-git-dir)
+[ "$own" != "$common" ] || no "not a worktree made here"
+# One from before they were marked is known by its place: the repository's name, then its branch's.
+[ -e "$own/${MARK}" ] || [ "$folder" = "$root/$(basename "$(dirname "$common")")/$(git branch --show-current | tr / -)" ] ||
+	no "not a worktree made here: remove it with git if it is yours"
+kept=$(git ls-files -z --others --ignored --exclude-standard | tr '\\n\\0' '?\\n' | grep -vE "$2" || true)
+if [ -n "$kept" ]; then
+	more=$(($(printf '%s\\n' "$kept" | wc -l) - 10))
+	[ "$more" -gt 0 ] && more=" and $more more" || more=
+	no "git ignores these files, which would be lost: $(printf '%s\\n' "$kept" | head -10 | paste -sd , - | sed 's/,/, /g')$more. Keep what is needed elsewhere and delete them, then remove the worktree"
+fi
 cd "$common"
 git worktree remove "$folder" >&2
 rmdir "$(dirname "$folder")" 2>/dev/null || true
@@ -69,7 +99,7 @@ export async function makeWorktree(
 
 /** Removes the worktree at `folder`; its branch stays. Answers the repository's own folder. */
 export async function removeWorktree(env: ExecutionEnv, folder: string, context: Context): Promise<string> {
-	return (await run(env, REMOVE, [folder], context)).trim();
+	return (await run(env, REMOVE, [folder, MADE_AGAIN], context)).trim();
 }
 
 /** What `script` printed, run with `args`; its error's words when it fails. */

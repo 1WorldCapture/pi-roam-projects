@@ -2,7 +2,16 @@
 // while work in it isn't committed.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	realpathSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
@@ -66,6 +75,58 @@ it("removes a worktree only once its work is committed, and never another folder
 	assert.equal(existsSync(folder), false);
 	assert.match(git(repo, "log", "-1", "--format=%s", "cut"), /three/, "the branch stays");
 	await assert.rejects(removeWorktree(env, repo, context), /not a worktree made here/);
+});
+
+it("knows its own worktrees by where they really are", async () => {
+	const { folder } = await makeWorktree(env, repo, "cut", context);
+	const kept = join(base, "home/.pi-projects");
+	const theirs = join(base, "theirs");
+	git(repo, "worktree", "add", "-q", "-b", "theirs", theirs);
+	const beside = join(kept, "films/by-hand");
+	git(repo, "worktree", "add", "-q", "-b", "another", beside);
+	symlinkSync(theirs, join(kept, "films/link"));
+	for (const path of [
+		theirs,
+		join(kept, "films/link"),
+		`${kept}/../../theirs`,
+		`${folder}/../../../../theirs`,
+		beside,
+	])
+		await assert.rejects(removeWorktree(env, path, context), /not a worktree made here/, path);
+	assert.ok(existsSync(theirs) && existsSync(beside));
+	// Its own by any path, also from a folder in it, and on another branch than it began with.
+	mkdirSync(join(folder, "node_modules"));
+	git(folder, "checkout", "-qb", "recut");
+	assert.equal(await removeWorktree(env, `${folder}/../cut/node_modules`, context), repo);
+	assert.equal(existsSync(folder), false);
+});
+
+it("removes one made before they were marked", async () => {
+	const { folder } = await makeWorktree(env, repo, "threads/cut", context);
+	rmSync(join(repo, ".git/worktrees/threads-cut/pi-projects"));
+	assert.equal(await removeWorktree(env, folder, context), repo);
+});
+
+it("names the ignored files a removal would lose, but for what is installed or built", async () => {
+	const { folder } = await makeWorktree(env, repo, "cut", context);
+	writeFileSync(join(folder, ".gitignore"), "node_modules\ndist\n.env*\nnotes/\n*.pyc\n");
+	git(folder, "add", ".");
+	git(folder, "commit", "-qm", "ignore");
+	for (const made of ["node_modules/a", "app/dist"]) mkdirSync(join(folder, made), { recursive: true });
+	writeFileSync(join(folder, "node_modules/a/.env"), "");
+	writeFileSync(join(folder, "app/dist/a.js"), "");
+	writeFileSync(join(folder, "a.pyc"), "");
+	mkdirSync(join(folder, "notes"));
+	writeFileSync(join(folder, "notes/plan b.md"), "");
+	writeFileSync(join(folder, ".env.local"), "");
+	await assert.rejects(removeWorktree(env, folder, context), ({ message }: Error) => {
+		assert.match(message, /would be lost: \.env\.local, notes\/plan b\.md\. Keep/);
+		return true;
+	});
+	assert.ok(existsSync(join(folder, ".env.local")));
+	rmSync(join(folder, ".env.local"));
+	rmSync(join(folder, "notes"), { recursive: true });
+	assert.equal(await removeWorktree(env, folder, context), repo);
 });
 
 it("clones a repository named by its address, once per machine", async () => {

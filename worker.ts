@@ -453,7 +453,7 @@ const worktreeTools = (
 		name: REMOVE_WORKTREE,
 		description:
 			"Removes a worktree made for a thread, once its work is merged or dropped. Refused while it holds uncommitted " +
-			"changes; its branch stays. You then work in the repository's own folder.",
+			"changes, or files git ignores that no install or build makes again; its branch stays. You then work in the repository's own folder.",
 		parameters: obj({ folder: str({ min: 1 }) }),
 		structuredOutputSchema: obj({}),
 		execute: async ({ folder }, { env, conversationId: caller }, context) => {
