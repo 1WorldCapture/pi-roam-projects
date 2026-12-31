@@ -20,6 +20,7 @@ write to.
   threads you have already, from their next run on; what went unheard before stays so.
 - A thread that was never heard of after its start no longer shows as working for ever. After two minutes it says "No news
   since it started".
+- The Projects section no longer disappears for a moment each time you open another session or page.
 
 ## [0.8.0]
 
