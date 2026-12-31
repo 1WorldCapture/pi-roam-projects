@@ -150,9 +150,10 @@ told to, not forced to. Boxery, `git` and `gh` must be set up on that machine.
 project's, **Ask Pi** starts a request for a new one in the composer. The view's ⋯ renames it, changes its artifact or
 removes the view, which never deletes the artifact. Everyone in the project sees the same views, twelve at most.
 
-A widget runs in your name, so it runs once you opened it: on its card, and in a view you haven't opened yet or that was
-changed since, it is a picture. Press the view's tab or **Open**. An artifact of another plugin's kind waits for that press
-after each load of the page.
+A widget is a page with scripts of its own, so it runs only once you opened it: press its card, the view's tab or
+**Open**. Until then a card or a view shows its icon. A view opens by itself in the version you last had open, and waits
+for a press when the widget was changed since. An artifact of another plugin's kind waits for one after each load of the
+page. Documents and boards show at once.
 
 ## What agents are told
 

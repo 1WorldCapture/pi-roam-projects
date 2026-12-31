@@ -1,7 +1,8 @@
-// What the panel draws of an artifact the person hasn't opened: a widget as a picture that asks nothing in their name,
-// on its card and in a custom view, until they open it; another plugin's artifact as its icon.
+// What the panel draws of an artifact the person hasn't opened: documents and boards as they are, of a widget or another
+// plugin's artifact the icon alone. What isn't opened takes no keyboard and loads nothing from outside.
 import assert from "node:assert/strict";
 import { mkdtemp, realpath } from "node:fs/promises";
+import { type AddressInfo, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
@@ -24,7 +25,7 @@ import { WidgetKind } from "@earendil-works/pi-roam/v1/html-widgets";
 import { AgentConversation, AgentKind, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { DESKTOP, ids, type OpenedPage, openPage, owner, within } from "@earendil-works/pi-roam/v1/testing";
 import { ProjectKind } from "../contract.ts";
-import { drawnAs, widgetOf } from "../src/panel/artifact-kinds.ts";
+import { isPlain, widgetOf } from "../src/panel/artifact-kinds.ts";
 import { knownConflicts } from "./card-conflicts.ts";
 import { MODELS, modelsByTask } from "./models-by-task.ts";
 import { pluginCopy } from "./plugin-copy.ts";
@@ -63,12 +64,32 @@ const shot = async (name: string) => {
 };
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-/** A widget that says its number to the orchestrator as it loads. */
-const html = (n: number) =>
-	`<!doctype html><body style="margin:0;background:#1d4ed8;color:white;font:600 40px sans-serif"><p id="p">…</p><script>p.textContent = "Drawn ${n}"; pi.send(${n});</script>`;
+/** A widget that says its number to the orchestrator as it loads, asks for the keyboard and loads from `outside`. */
+const html = (
+	n: number,
+	outside: string,
+) => `<!doctype html><p id="p">…</p><input id="i"><img src="${outside}/a.png"><script>
+p.textContent = "Drawn ${n}"; pi.send(${n}); fetch("${outside}/b").catch(() => {});
+const ask = () => { focus(); i.focus(); }; ask(); setInterval(ask, 20);</script>`;
+
+/** An address outside of Pi, and how many connections it saw. */
+async function outsideOf() {
+	let seen = 0;
+	const server = createServer((socket) => {
+		seen += 1;
+		socket.destroy();
+	});
+	await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+	return {
+		// Https, as a widget may load nothing else: that a connection comes is what counts, not that it is answered.
+		address: `https://127.0.0.1:${(server.address() as AddressInfo).port}`,
+		seen: () => seen,
+		close: () => server.close(),
+	};
+}
 
 /** A project with a widget that a custom view shows. */
-async function world() {
+async function world(outside: string) {
 	return as(async (ctx) => {
 		const top = await ctx.get(Workspace, { workspace: PI_WORKSPACE });
 		const provider = await top.makeThing!(
@@ -83,8 +104,15 @@ async function world() {
 		const { workspace } = made as { workspace: WorkspaceId };
 		const here = await ctx.get(Workspace, { workspace });
 		const { thing } = await here.makeThing!({ kind: ProjectKind.name, name: "Films", input: {} }, ctx);
-		const widget = (await here.makeThing!({ kind: WidgetKind.name, name: "Budget", input: { html: html(1) } }, ctx))
-			.thing;
+		const widget = (
+			await here.makeThing!({ kind: WidgetKind.name, name: "Budget", input: { html: html(1, outside) } }, ctx)
+		).thing;
+		const plan = {
+			name: "Plan",
+			input: { markdown: `# Launch\n\n![A picture](${outside}/c.png)\n\n<img src="${outside}/d.png">` },
+		};
+		await here.makeThing!({ kind: "pi.markdown-documents.document" as KindName, ...plan }, ctx);
+		await here.makeThing!({ kind: "pi.canvas.board" as KindName, name: "Sketch", input: {} } as never, ctx);
 		const project = await ctx.get(ProjectKind.contract, { workspace, thing: thing as never });
 		const edit = withTicks(project, "edit")!;
 		const { view } = await edit.addView({}, ctx);
@@ -93,10 +121,10 @@ async function world() {
 	});
 }
 
-const write = (workspace: WorkspaceId, widget: ThingId, n: number) =>
+const write = (workspace: WorkspaceId, widget: ThingId, n: number, outside: string) =>
 	as(async (ctx) => {
 		const ref = await ctx.get(WidgetKind.contract, { workspace, thing: widgetOf(widget)! });
-		await withTicks(ref, "write")!.writeVersion({ html: html(n) }, ctx);
+		await withTicks(ref, "write")!.writeVersion({ html: html(n, outside) }, ctx);
 	});
 
 /** The numbers the orchestrator was sent, in order. */
@@ -119,49 +147,82 @@ const sent = (workspace: WorkspaceId, count: number) =>
 		return numbers(view);
 	});
 
-const CARD = "[data-projects-artifact] iframe[data-projects-widget-picture]";
+const COMPOSER = '[data-coding-session] [contenteditable="true"]';
 
-it("draws a widget as a picture until the person opens it, and again once it is another version", async () => {
+/** The person writes in the chat for a while: every letter arrives there. */
+async function writesOn(text: string) {
+	const { browser } = page;
+	await browser.click(COMPOSER);
+	for (const key of text) {
+		await browser.call("Input.dispatchKeyEvent", { type: "keyDown", key, text: key });
+		await browser.call("Input.dispatchKeyEvent", { type: "keyUp", key });
+		await pause(30);
+	}
+	const composer = `document.querySelector(${JSON.stringify(COMPOSER)})`;
+	assert.equal(await browser.evaluate(`${composer}.contains(document.activeElement)`), true, "the keyboard stays");
+	assert.ok((await browser.text(COMPOSER)).includes(text), await browser.text(COMPOSER));
+}
+
+it("runs nothing of a widget until the person opens it, and again once it is another version", async () => {
 	const { browser, server } = page;
-	const { workspace, widget, path } = await world();
-	await page.open(path);
-	await browser.wait(`document.querySelector('${CARD}') !== null`);
-	await pause(1_500);
-	await shot("w1-card");
-	assert.deepEqual(await sent(workspace, 0), [], "a card asks nothing");
-	assert.equal(await browser.evaluate(`document.querySelector('${CARD}').getAttribute('sandbox')`), "allow-scripts");
+	const outside = await outsideOf();
+	try {
+		const { workspace, widget, path } = await world(outside.address);
+		await page.open(path);
+		await browser.settled(COMPOSER);
+		await browser.wait("document.querySelectorAll('[data-projects-artifact]').length === 3");
+		await browser.wait("document.querySelector('[data-projects-artifact]') !== null");
+		// Each card in sight once, so that all that may be drawn is.
+		for (const at of [1, 2, 0]) {
+			await browser.evaluate(
+				`document.querySelectorAll('[data-projects-artifact]')[${at}].scrollIntoView({ inline: "center" })`,
+			);
+			await pause(700);
+		}
+		await shot("w1-cards");
+		await writesOn("Ship it on the twentieth");
+		assert.equal(await browser.evaluate("document.querySelectorAll('iframe').length"), 0);
+		assert.deepEqual(await sent(workspace, 0), []);
+		assert.equal(outside.seen(), 0, "nothing loaded from outside");
 
-	const view = "[...document.querySelectorAll('[data-projects-tab=\"view\"]')][0]";
-	await browser.evaluate(`${view}.click()`);
-	await browser.settled('[data-projects-view="shown"] iframe');
-	assert.deepEqual(await sent(workspace, 1), [1], "opened by a press on its tab");
+		// Opened by a press on its tab, it does all it can.
+		const view = "document.querySelector('[data-projects-tab=\"view\"]')";
+		await browser.evaluate(`${view}.click()`);
+		await browser.settled('[data-projects-view="shown"] iframe');
+		assert.deepEqual(await sent(workspace, 1), [1]);
+		await pause(500);
+		assert.ok(outside.seen() > 0, "the address is one a widget reaches");
+		// The version they had open opens again with the panel.
+		await browser.reload();
+		await browser.settled('[data-projects-view="shown"] iframe');
+		assert.deepEqual(await sent(workspace, 2), [1, 1]);
 
-	await browser.reload();
-	await browser.settled('[data-projects-view="shown"] iframe');
-	assert.deepEqual(await sent(workspace, 2), [1, 1], "the version they had open opens again");
-
-	await page.open("/_pi-roam/signed-in");
-	await write(workspace, widget, 2);
-	await page.open(path);
-	await browser.wait(
-		"document.querySelector('[data-projects-view=\"closed\"] iframe[data-projects-widget-picture]') !== null",
-	);
-	await pause(1_500);
-	await shot("w2-view-closed");
-	assert.deepEqual(await sent(workspace, 2), [1, 1], "a version they never opened is a picture");
-	await browser.click("[data-projects-view-open]");
-	await browser.settled('[data-projects-view="shown"] iframe');
-	assert.deepEqual(await sent(workspace, 3), [1, 1, 2]);
-	// While it is open they see it change, as in Pi's own view.
-	await write(workspace, widget, 3);
-	assert.deepEqual(await sent(workspace, 4), [1, 1, 2, 3]);
-	assert.deepEqual(browser.errors, []);
-	assert.deepEqual(server.errors, []);
+		await page.open("/_pi-roam/signed-in");
+		await write(workspace, widget, 2, outside.address);
+		await pause(500);
+		const before = outside.seen();
+		await page.open(path);
+		await browser.settled("[data-projects-view-open]");
+		await pause(500);
+		await shot("w2-view-closed");
+		await writesOn("Wait for the maps");
+		assert.equal(await browser.evaluate("document.querySelectorAll('iframe').length"), 0);
+		assert.deepEqual(await sent(workspace, 2), [1, 1]);
+		assert.equal(outside.seen(), before);
+		await browser.click("[data-projects-view-open]");
+		await browser.settled('[data-projects-view="shown"] iframe');
+		assert.deepEqual(await sent(workspace, 3), [1, 1, 2]);
+		// While it is open they see it change, as in Pi's own view.
+		await write(workspace, widget, 3, outside.address);
+		assert.deepEqual(await sent(workspace, 4), [1, 1, 2, 3]);
+		assert.deepEqual(browser.errors, []);
+		assert.deepEqual(server.errors, []);
+	} finally {
+		outside.close();
+	}
 });
 
-it("knows which kinds only show what is in them", () => {
-	assert.equal(drawnAs("pi.markdown-documents.document"), "plain");
-	assert.equal(drawnAs("pi.canvas.board"), "plain");
-	assert.equal(drawnAs(WidgetKind.name), "widget");
-	assert.equal(drawnAs("acme.charts.chart"), "other");
+it("draws only documents and boards unopened", () => {
+	for (const kind of ["pi.markdown-documents.document", "pi.canvas.board"]) assert.equal(isPlain(kind), true, kind);
+	for (const kind of [WidgetKind.name, "acme.charts.chart"]) assert.equal(isPlain(kind), false, kind);
 });

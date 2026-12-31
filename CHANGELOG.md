@@ -29,10 +29,9 @@ write to.
 - Agents can no longer delete or move the project they work in. Its instructions and memory went with it, for good.
 - Pull requests are read a few at a time, however many a project has and however many people look.
 - A custom view of an artifact that is gone, or that you can't see, is called "Custom view" unless someone named the tab.
-- **A widget runs for you only once you opened it.** Its card shows it as a picture, now without the version bar. A custom
-  view shows a widget the same way until you press its tab or **Open**, also when it was changed since you last had it
-  open. A widget that draws only what it saved may look empty in its picture. Artifacts of other plugins' kinds show their
-  icon on the card and open with a press.
+- **A widget runs only once you opened it.** Its card shows its icon in place of a live preview, as cards of other
+  plugins' artifacts do. A custom view shows a widget after a press on its tab or on **Open**, and asks again when it was
+  changed since you last had it open. Documents and boards show as before.
 
 ### Fixed
 

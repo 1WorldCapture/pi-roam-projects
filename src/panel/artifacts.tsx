@@ -1,6 +1,6 @@
 // What the project published (documents, widgets, boards: the things living in the session that people open), as cards:
 // each the artifact shrunk to a picture, drawn once its card comes into sight, its name and its age. Showing a card is
-// not opening the artifact, so nothing in one acts for the reader (`drawnAs`).
+// not opening the artifact, so nothing in one acts for the reader (`isPlain`).
 
 import type { KindName, SessionId, ThingId } from "@earendil-works/pi-roam/v1";
 import { HostedView, useKindIcon, useMessages, useNames } from "@earendil-works/pi-roam/v1/web";
@@ -9,13 +9,12 @@ import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type ComponentType, useEffect, useRef, useState } from "react";
 import { messages } from "../../messages.ts";
 import styles from "../shared/projects.module.css";
-import { drawnAs } from "./artifact-kinds.ts";
+import { isPlain } from "./artifact-kinds.ts";
 import { Heading } from "./heading.tsx";
 import { useSeenItems } from "./seen.ts";
 import { useArtifacts } from "./use-artifacts.ts";
-import { WidgetPicture } from "./widget-picture.tsx";
 
-/** How many are drawn, the newest: each is a live view or a frame. */
+/** How many are drawn, the newest: each is a live view. */
 const DRAWN = 8;
 
 const NO_PIECE: readonly string[] = [];
@@ -99,7 +98,7 @@ function Preview({
 }) {
 	const box = useRef<HTMLSpanElement>(null);
 	const names = useNames();
-	const as = drawnAs(kind);
+	const plain = isPlain(kind);
 	const [inSight, setInSight] = useState(false);
 	useEffect(() => {
 		if (box.current === null) return;
@@ -113,17 +112,13 @@ function Preview({
 		<span aria-hidden className={styles.artifactView} ref={box}>
 			<span className={styles.artifactKind}>
 				<Icon />
-				{as === "other" ? <span>{names.kind(kind)}</span> : null}
+				{plain ? null : <span>{names.kind(kind)}</span>}
 			</span>
-			{!drawn || !inSight || as === "other" ? null : (
-				<span className={as === "widget" ? styles.artifactFrame : styles.artifactPage} inert>
-					{as === "widget" ? (
-						<WidgetPicture session={session} thing={thing} />
-					) : (
-						<HostedView onPiece={STAY} piece={NO_PIECE} target={{ kind: "thing", workspace: session, thing }} />
-					)}
+			{plain && drawn && inSight ? (
+				<span className={styles.artifactPage} inert>
+					<HostedView onPiece={STAY} piece={NO_PIECE} target={{ kind: "thing", workspace: session, thing }} />
 				</span>
-			)}
+			) : null}
 		</span>
 	);
 }

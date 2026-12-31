@@ -1,6 +1,6 @@
 // A custom view: a tab of the panel that shows one artifact of the project, whole, with everything it can do. Pi Roam
 // draws it (`HostedView`), and says when the reader can't have it: deleted, moved away, or not theirs to see. Without
-// an artifact the tab says how to get one there. What may act for the reader (`drawnAs`) waits until they opened it.
+// an artifact the tab says how to get one there. What may do more than show itself (`isPlain`) waits until they opened it.
 
 import { Button, Input, Text } from "@earendil-works/elanor-react";
 import { type KindName, matchesWords, type SessionId, type ThingId } from "@earendil-works/pi-roam/v1";
@@ -20,16 +20,15 @@ import {
 	useThing,
 } from "@earendil-works/pi-roam/v1/web";
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
-import { type ComponentProps, type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ComponentProps, useEffect, useMemo, useState } from "react";
 import type { View, ViewArtifact } from "../../contract.ts";
 import { messages } from "../../messages.ts";
 import { useAskPi } from "../chat/ask-pi.tsx";
 import styles from "../shared/projects.module.css";
-import { drawnAs, widgetOf } from "./artifact-kinds.ts";
+import { isPlain, widgetOf } from "./artifact-kinds.ts";
 import { useOpenedVersions, usePressed } from "./opened.ts";
 import { useSeeShown } from "./seen.ts";
 import { useArtifacts } from "./use-artifacts.ts";
-import { WidgetPicture } from "./widget-picture.tsx";
 
 /** An artifact as the reader has it in the session: its row, or why there is none. */
 function useArtifact(session: SessionId, artifact: ViewArtifact | undefined) {
@@ -85,19 +84,13 @@ type ShownProps = { readonly session: SessionId; readonly thing: ThingId };
 
 /** The artifact's own view, for one that may act only once the reader opened it. */
 function Opened({ kind, ...props }: ShownProps & { readonly kind: KindName }) {
-	switch (drawnAs(kind)) {
-		case "plain":
-			return <Shown {...props} />;
-		case "widget":
-			return <OpenedWidget {...props} />;
-		case "other":
-			return <OpenedOther {...props} />;
-	}
+	if (isPlain(kind)) return <Shown {...props} />;
+	return kind === WidgetKind.name ? <OpenedWidget {...props} /> : <OpenedOther kind={kind} {...props} />;
 }
 
 const NEWEST = ["newest"] as const;
 
-/** A widget: live in the version the reader opened last, a picture in one written since. */
+/** A widget: shown in the version the reader opened last; one written since waits for a press. */
 function OpenedWidget(props: ShownProps) {
 	const { session, thing } = props;
 	const { t } = useMessages(messages);
@@ -117,43 +110,51 @@ function OpenedWidget(props: ShownProps) {
 	if (newest === undefined) return null;
 	if (open || opens) return <Shown {...props} />;
 	return (
-		<Closed onOpen={() => press(thing)} text={t(versions[thing] === undefined ? "viewUnopened" : "viewNew")}>
-			<WidgetPicture session={session} thing={thing} />
-		</Closed>
+		<Closed
+			kind={WidgetKind.name}
+			onOpen={() => press(thing)}
+			text={t(versions[thing] === undefined ? "viewUnopened" : "viewNew")}
+		/>
 	);
 }
 
 /** Another plugin's artifact, which has no version to go by: opened anew after each load of the page. */
-function OpenedOther(props: ShownProps) {
+function OpenedOther({ kind, ...props }: ShownProps & { readonly kind: KindName }) {
 	const { t } = useMessages(messages);
 	const { pressed, press } = usePressed(props.session);
 	return pressed[props.thing] === true ? (
 		<Shown {...props} />
 	) : (
-		<Closed onOpen={() => press(props.thing)} text={t("viewUnopened")} />
+		<Closed kind={kind} onOpen={() => press(props.thing)} text={t("viewUnopened")} />
 	);
 }
 
+/** An artifact that waits to be opened: what it is, and nothing of what is in it. */
 function Closed({
+	kind,
 	text,
 	onOpen,
-	children,
 }: {
+	readonly kind: KindName;
 	readonly text: string;
 	readonly onOpen: () => void;
-	readonly children?: ReactNode;
 }) {
 	const { t } = useMessages(messages);
+	const names = useNames();
+	const Icon = useKindIcon()(kind);
 	return (
-		<div className={styles.viewClosed} data-projects-view="closed">
-			<div aria-hidden className={styles.viewPicture} inert>
-				{children}
-			</div>
-			<div className={styles.viewOffer}>
+		<div className={styles.viewNothing} data-projects-view="closed">
+			<div className={styles.viewWords}>
+				<span className={styles.viewKind}>
+					<Icon />
+				</span>
+				<h3 className={styles.viewTitle}>{names.kind(kind)}</h3>
 				<Text className={styles.hint}>{text}</Text>
-				<Button data-projects-view-open="" density="compact" hierarchy="secondary" onClick={onOpen}>
-					{t("viewOpen")}
-				</Button>
+				<div className={styles.viewActs}>
+					<Button data-projects-view-open="" hierarchy="secondary" onClick={onOpen}>
+						{t("viewOpen")}
+					</Button>
+				</div>
 			</div>
 		</div>
 	);

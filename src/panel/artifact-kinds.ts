@@ -1,17 +1,14 @@
-// How far an artifact may be drawn before the person opened it, by its kind. A document's and a board's view only show
-// what is in them. A widget is a page with scripts of its own, whose view speaks for whoever has it open; what another
-// plugin's kind does in its view isn't known here.
+// Which artifacts may be drawn before the person opened them. A document's and a board's view only show what is in them.
+// A widget is a page with scripts of its own, and what another plugin's kind does in its view isn't known here: of those
+// only the icon shows until a press opens them.
 
 import { idOf, type ThingId } from "@earendil-works/pi-roam/v1";
 import { WidgetKind } from "@earendil-works/pi-roam/v1/html-widgets";
 
 const PLAIN: ReadonlySet<string> = new Set(["pi.markdown-documents.document", "pi.canvas.board"]);
 
-/** `plain`: its own view may show at any time; `widget`: a picture of it may (`WidgetPicture`); `other`: its icon. */
-export function drawnAs(kind: string): "plain" | "widget" | "other" {
-	if (PLAIN.has(kind)) return "plain";
-	return kind === WidgetKind.name ? "widget" : "other";
-}
+/** Whether an artifact of `kind` only shows what is in it, so that it may be drawn without having been opened. */
+export const isPlain = (kind: string): boolean => PLAIN.has(kind);
 
 /** Widget `thing` as an id of its kind. */
 export function widgetOf(thing: ThingId) {

@@ -1,5 +1,5 @@
 // Which artifacts the person opened by hand in a custom view. The panel comes back by itself with the tab shown last,
-// and agents and other people change what a tab holds: what the person hasn't opened shows as a picture until they do.
+// and agents and other people change what a tab holds: what the person hasn't opened waits for a press.
 
 import { int, map, type SessionId, type ThingId } from "@earendil-works/pi-roam/v1";
 import { usePageSlot } from "@earendil-works/pi-roam/v1/web";
