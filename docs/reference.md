@@ -73,7 +73,8 @@ shows the card. A line above the composer names the threads that work now.
 
 A thread that changes code makes a branch and a worktree under `~/.pi-projects` on its machine. If the repository isn't
 there yet, it is cloned first. The worktree is removed when the work is merged or dropped, and never while it holds
-uncommitted changes or ignored files, such as `.env`, that an install or a build wouldn't make again.
+uncommitted changes or ignored files, such as `.env`, that an install or a build wouldn't make again. Agents without Bash
+make and remove none.
 
 ## Pull requests
 

@@ -37,6 +37,7 @@ import {
 	answered,
 	defineTool,
 	getThingWith,
+	type HarnessTool,
 	SessionHarness,
 	SessionSettings,
 	thingHarness,
@@ -82,6 +83,14 @@ const REMOVE_WORKTREE = agentTool(ProjectKind.name, "remove-worktree");
 const UPDATE = agentTool(SubagentToolsKind.name, "update");
 const CONFIGURE = agentTool(SessionWorkspace.name, "configure");
 
+const BASH = "bash";
+const NO_SHELL = "projects: worktrees need Bash, which you don't have here. Ask the person to switch it on.";
+
+/** Whether the conversation of a call has Bash. */
+type HasShell = (
+	call: Pick<Parameters<NonNullable<HarnessTool["execute"]>>[1], "registry" | "conversationId">,
+) => boolean;
+
 /** A location as Pi's tools take it: `null` back to where the main agent works, no machine the one it is on. */
 type AskedLocation = { readonly machine?: string } | null | undefined;
 
@@ -107,6 +116,12 @@ export default defineFacet((host) => {
 		const orchestrates = (conversation: Parameters<typeof conversationKey>[0]) => {
 			const now = settings.value;
 			return now?.known === true ? conversationKey(conversation) === now.main : undefined;
+		};
+		/** Whether a conversation has Bash now: switched on here, and among its own tools where it was given only some. */
+		const hasShell: HasShell = ({ registry, conversationId: asking }) => {
+			const now = settings.value;
+			const own = now?.known === true ? now.conversations.get(conversationKey(asking))?.tools : undefined;
+			return registry.tools().some(({ tool }) => tool.name === BASH) && (own?.includes(BASH) ?? true);
 		};
 		/** Where a conversation works: its own choice, else the main one's, else the session's. */
 		const locationOf = (conversation: Parameters<typeof conversationKey>[0]) => {
@@ -248,7 +263,7 @@ export default defineFacet((host) => {
 					addFilesTool(project.thing, locationOf),
 					showArtifactTool(project.thing, () => here.info.value.workspace),
 					...memoryTools(project.thing),
-					...worktreeTools(async (conversation, folder, context) => {
+					...worktreeTools(hasShell, async (conversation, folder, context) => {
 						const at = locationOf(conversation);
 						if (at === null || orchestrates(conversation) !== false) return;
 						const configure = withTicks(agent, "configure");
@@ -426,8 +441,12 @@ function memoryTools(project: ProjectId) {
 	];
 }
 
-/** Worktrees on the machine the calling conversation works on; `move` makes a thread work in another folder there. */
+/**
+ * Worktrees on the machine the calling conversation works on; `move` makes a thread work in another folder there. git runs
+ * what a repository's settings name, so they are for who has Bash: `hasShell` says whether a conversation does.
+ */
 const worktreeTools = (
+	hasShell: HasShell,
 	move: (conversation: Parameters<typeof conversationKey>[0], folder: string, context: Context) => Promise<void>,
 ) => [
 	defineTool({
@@ -442,8 +461,10 @@ const worktreeTools = (
 			branch: str({ min: 1, max: 120, pattern: BRANCH_PATTERN }),
 		}),
 		structuredOutputSchema: obj({ folder: str(), base: str(), fresh: bool() }),
-		execute: async ({ repo, branch }, { env, conversationId: caller }, context) => {
+		execute: async ({ repo, branch }, api, context) => {
+			const { env, conversationId: caller } = api;
 			if (env === undefined) throw forbidden("projects: you work on no machine");
+			if (!hasShell(api)) throw forbidden(NO_SHELL);
 			const made = await makeWorktree(env, repo, branch, context);
 			await move(caller, made.folder, context);
 			return answered(made);
@@ -456,8 +477,10 @@ const worktreeTools = (
 			"changes, or files git ignores that no install or build makes again; its branch stays. You then work in the repository's own folder.",
 		parameters: obj({ folder: str({ min: 1 }) }),
 		structuredOutputSchema: obj({}),
-		execute: async ({ folder }, { env, conversationId: caller }, context) => {
+		execute: async ({ folder }, api, context) => {
+			const { env, conversationId: caller } = api;
 			if (env === undefined) throw forbidden("projects: you work on no machine");
+			if (!hasShell(api)) throw forbidden(NO_SHELL);
 			await move(caller, await removeWorktree(env, folder, context), context);
 			return answered({});
 		},

@@ -24,6 +24,7 @@ write to.
 
 - Removing a thread's worktree is refused while it holds ignored files, such as `.env`, that an install or a build wouldn't
   make again, and for any folder but a worktree this plugin made, whichever way its path is written.
+- Agents whose Bash is switched off can't make or remove worktrees either.
 - **The orchestrator now hears of everything its threads finish.** When you wrote in a thread, answered its question, or
   GitHub had news of its pull request, the thread did the work and the orchestrator never learned of it. Each finished
   run now reaches it once, with the start of what you or the news said, also after a restart of Pi. This holds for the
