@@ -16,11 +16,19 @@ export const REPO_PATTERN = "^(https://github\\.com/|git@github\\.com:)[A-Za-z0-
 
 /** `$1` a folder in the repository, or its address (cloned once per machine), `$2` the branch. Prints the worktree's folder, what it starts from, and whether that is fresh. */
 const MAKE = `set -e
+# The GitHub repository folder $1 was cloned from, as owner/name in small letters; nothing for any other.
+origin() {
+	git config --file "$1/.git/config" --get remote.origin.url | tr A-Z a-z |
+		sed -nE 's#^(https://([^/@]*@)?github\\.com/|(ssh://)?git@github\\.com[:/])([^/]+/[^/]+)/?$#\\4#p' | sed 's/\\.git$//'
+}
 repo=$1
 case "$1" in https://github.com/*|git@github.com:*)
 	slug=\${1#*github.com?}; slug=\${slug%.git}
 	repo="$HOME/.pi-projects/.clones/$(printf %s "$slug" | tr / -)"
-	if [ ! -d "$repo/.git" ]; then
+	# Another repository may have this folder: a-b/c and a/b-c make the same. Its clone is the one whose origin it is.
+	want=$(printf %s "$slug" | tr A-Z a-z) taken=$repo n=2
+	while [ -e "$repo" ] && [ "$(origin "$repo")" != "$want" ]; do repo="$taken-$n"; n=$((n + 1)); done
+	if [ ! -e "$repo" ]; then
 		mkdir -p "$HOME/.pi-projects/.clones"
 		git clone --quiet -- "$1" "$repo" >&2 || gh repo clone "$slug" "$repo" -- --quiet >&2
 	fi ;;
@@ -31,6 +39,9 @@ fresh=no
 if git fetch --quiet origin 2>/dev/null; then fresh=yes; fi
 base=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD || git rev-parse --abbrev-ref HEAD)
 folder="$HOME/.pi-projects/$(basename "$(dirname "$common")")/$(printf %s "$2" | tr / -)"
+# Another branch may have this folder: a/b and a-b make the same.
+taken=$folder n=2
+while [ -e "$folder" ]; do folder="$taken-$n"; n=$((n + 1)); done
 git worktree add --quiet --no-track -b "$2" "$folder" "$base" >&2
 printf '%s\\n%s\\n%s\\n' "$folder" "$base" "$fresh"`;
 

@@ -93,7 +93,8 @@ thread has your machine's tools. The message a thread gets never carries the com
 Turn this off with **Follow up on pull requests**, behind the gear.
 
 Pull requests are read with the `gh` signed in on the machine Pi runs on. Without it, only the number shows. In the
-panel their state is at most a minute old. They are followed only while Pi is running.
+panel their state is at most a minute old; while GitHub can't be read, the last one known stays. They are followed only
+while Pi is running.
 
 ## Context
 
@@ -110,9 +111,10 @@ Adding a file doesn't copy it, and removing it from the project leaves the file 
 
 ## Machines
 
-Threads start only on the machines ticked here. A new project has only its own machine ticked, and one always stays
-ticked. Starting a thread on any other machine is refused. So is moving one there: agents can't, and a thread can't move
-itself. A thread that runs on such a machine already goes on there.
+Threads start only on the machines ticked here. A new project has only its own machine ticked, and one that threads
+can start on always stays ticked: a machine removed from Pi doesn't count. Starting a thread on any other machine is
+refused. So is moving one there: agents can't, and a thread can't move itself. A thread that runs on such a machine
+already goes on there.
 
 The orchestrator is told the folder you chose on each machine, but another folder there isn't refused. Once you ticked
 machines yourself, it is also told how many open threads each has, and to start with the least busy one.

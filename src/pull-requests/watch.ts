@@ -12,11 +12,12 @@ import {
 	idOf,
 	PI_WORKSPACE,
 	type PiRoamPrincipal,
+	type Reference,
 	reportError,
 	SelectionList,
+	type SelectionRow,
 	sessionOf,
 	sleep,
-	until,
 	Workspace,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
@@ -49,8 +50,7 @@ async function pass(ctx: Ctx<PiRoamPrincipal>): Promise<void> {
 	pi.release();
 	const list = await ctx.get(SelectionList, { screen: "watch", selection: Projects.name, workspace });
 	try {
-		const { rows } = await until(list.list, (now) => now !== undefined, ctx);
-		for (const row of rows) {
+		for (const row of await allRows(list, ctx)) {
 			const thing = idOf(ProjectKind, { thing: row.row as never, kind: row.kind } as never);
 			if (thing === undefined) continue;
 			try {
@@ -64,6 +64,21 @@ async function pass(ctx: Ctx<PiRoamPrincipal>): Promise<void> {
 		}
 	} finally {
 		list.release();
+	}
+}
+
+/** Every row of `list`, which gives them a page at a time and only while it is followed. */
+async function allRows(
+	list: Reference<typeof SelectionList>,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<readonly SelectionRow[]> {
+	const followed = await list.list.watch(ctx);
+	followed.start(async () => {});
+	try {
+		while (followed.value.moreAfter) await list.more(ctx);
+		return followed.value.rows;
+	} finally {
+		await followed.stop();
 	}
 }
 

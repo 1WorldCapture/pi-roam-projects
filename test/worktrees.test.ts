@@ -2,7 +2,7 @@
 // while work in it isn't committed.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
@@ -68,6 +68,25 @@ it("removes a worktree only once its work is committed, and never another folder
 	await assert.rejects(removeWorktree(env, repo, context), /not a worktree made here/);
 });
 
+it("gives branches whose names make the same folder one each", async () => {
+	const made = [];
+	for (const branch of ["threads/cut", "threads-cut", "threads-cut-2"])
+		made.push(await makeWorktree(env, repo, branch, context));
+	assert.deepEqual(
+		made.map(({ folder }) => [
+			folder.slice(join(base, "home/.pi-projects/films/").length),
+			git(folder, "branch", "--show-current"),
+		]),
+		[
+			["threads-cut", "threads/cut"],
+			["threads-cut-2", "threads-cut"],
+			["threads-cut-2-2", "threads-cut-2"],
+		],
+	);
+	assert.equal(await removeWorktree(env, made[1]!.folder, context), repo);
+	assert.ok(existsSync(made[0]!.folder), "the other stays");
+});
+
 it("clones a repository named by its address, once per machine", async () => {
 	mkdirSync(join(base, "home"));
 	// GitHub, for this test, is the repository next door.
@@ -84,6 +103,47 @@ it("clones a repository named by its address, once per machine", async () => {
 		assert.match(good, new RegExp(REPO_PATTERN));
 	for (const bad of ["https://evil.com/a/b", "https://github.com/a/b/../c", "ext::sh -c x"])
 		assert.doesNotMatch(bad, new RegExp(REPO_PATTERN));
+});
+
+it("never takes one repository's clone for another whose address makes the same folder", async () => {
+	const other = join(base, "other");
+	execFileSync("git", ["init", "-q", "-b", "main", other]);
+	writeFileSync(join(other, "other.txt"), "other\n");
+	git(other, "add", ".");
+	git(other, "commit", "-qm", "other");
+	mkdirSync(join(base, "home"));
+	writeFileSync(
+		join(base, "home/.gitconfig"),
+		`[url "${join(base, "origin")}"]\n\tinsteadOf = https://github.com/acme-films/cut\n[url "${other}"]\n\tinsteadOf = https://github.com/acme/films-cut\n`,
+	);
+	const clones = join(base, "home/.pi-projects/.clones");
+	const first = await makeWorktree(env, "https://github.com/acme-films/cut", "one", context);
+	const second = await makeWorktree(env, "https://github.com/acme/films-cut", "other", context);
+	assert.ok(existsSync(join(first.folder, "b.txt")));
+	assert.ok(existsSync(join(second.folder, "other.txt")), "its own code");
+	assert.equal(existsSync(join(second.folder, "b.txt")), false);
+	assert.deepEqual(readdirSync(clones).toSorted(), ["acme-films-cut", "acme-films-cut-2"]);
+
+	// Each finds its own again, however the address and the clone's origin are written.
+	const again = await makeWorktree(env, "git@github.com:Acme/films-cut.git", "two", context);
+	assert.ok(existsSync(join(again.folder, "other.txt")));
+	for (const [n, origin] of [
+		"git@github.com:acme-films/cut.git",
+		"ssh://git@github.com/acme-films/cut.git",
+		"https://maya@github.com/acme-films/cut/",
+	].entries()) {
+		git(join(clones, "acme-films-cut"), "remote", "set-url", "origin", origin);
+		git(join(clones, "acme-films-cut"), "config", `url.${join(base, "origin")}.insteadOf`, origin);
+		const kept = await makeWorktree(env, "https://github.com/acme-films/cut", `again-${n}`, context);
+		assert.ok(existsSync(join(kept.folder, "b.txt")), origin);
+	}
+	assert.equal(readdirSync(clones).length, 2, "no clone more");
+	// A folder there of another host's repository, or of none, is nobody's.
+	git(join(clones, "acme-films-cut"), "remote", "set-url", "origin", "https://example.com/github.com/acme-films/cut");
+	git(join(clones, "acme-films-cut-2"), "remote", "remove", "origin");
+	const third = await makeWorktree(env, "https://github.com/acme-films/cut", "last", context);
+	assert.ok(existsSync(join(third.folder, "b.txt")));
+	assert.ok(existsSync(join(clones, "acme-films-cut-3")));
 });
 
 it("takes no branch git or a shell would read as something else", () => {
